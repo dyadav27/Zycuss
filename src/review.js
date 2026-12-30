@@ -99,7 +99,9 @@ async function review(text, model) {
       );
     findings.push(f);
   }
-  if (model) {
+  if (model?.analyse) {
+    await model.analyse(findings, hold);
+  } else if (model) {
     const active = findings.filter(
       (f) => f.policy && f.original && f.status !== "Ambiguous",
     );
@@ -138,7 +140,13 @@ async function review(text, model) {
     route(f);
   }
   return {
-    mode: model ? "OpenAI + policy checks" : "Deterministic demo",
+    mode: model?.trace
+      ? "GroqCloud · " +
+        [...new Set(model.trace.map((t) => t.model))].join(" + ")
+      : model
+        ? "OpenAI + policy checks"
+        : "Deterministic demo",
+    stages: model?.trace,
     clauses,
     findings,
     unmapped: clauses.filter(

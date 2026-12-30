@@ -8,6 +8,7 @@ const { chromium } = require("playwright-core"),
     p.on("pageerror", console.error);
     await p.goto("http://127.0.0.1:4317");
     const click = (k) => p.locator('[data-action="' + k + '"]').click();
+    await p.selectOption("#provider", "demo");
     await click("sample");
     await p.waitForFunction(() => document.querySelector("#vendor").value);
     await click("analyse");

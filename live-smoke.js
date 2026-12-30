@@ -1,0 +1,48 @@
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const page = await browser.newPage();
+    await page.goto("http://127.0.0.1:4317");
+    await page.waitForSelector("#provider");
+    assert.equal(await page.inputValue("#provider"), "groq");
+    await page.click("[data-action=sample]");
+    await page.waitForFunction(() => document.querySelector("#name").value);
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/review"), {
+        timeout: 330000,
+      }),
+      page.click("[data-action=analyse]"),
+    ]);
+    const result = await res.json();
+    assert.ok(res.ok(), result.error);
+    await page.waitForSelector(".queue");
+    assert.match(await page.innerText("#mode"), /GroqCloud/);
+    console.log(
+      result.stages,
+      result.findings.map((f) => [
+        f.id,
+        f.status,
+        f.status === "Ambiguous" ? f.why : "",
+      ]),
+    );
+    assert.equal(result.stages.length, 3);
+    assert.equal(result.findings.filter((f) => f.edit).length, 5);
+    assert.equal(
+      result.findings.find((f) => f.id === "cap").status,
+      "Ambiguous",
+    );
+    assert.equal(
+      result.findings.find((f) => f.id === "law").status,
+      "Ambiguous",
+    );
+    assert.equal(
+      result.findings.find((f) => f.id === "damages").status,
+      "Policy gap",
+    );
+    console.log("Live UI passed");
+  } finally {
+    await browser.close();
+  }
+})();

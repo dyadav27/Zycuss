@@ -2,7 +2,17 @@ const http = require("node:http"),
   fs = require("node:fs");
 const { parse } = require("./src/parser"),
   { review, ask } = require("./src/review");
-const ai = !!process.env.OPENAI_API_KEY;
+const groq = require("./src/groq");
+const ai = !!process.env.GROQ_API_KEY?.trim();
+const errors = {
+  key: [401, "Check the server's Groq API key."],
+  rate: [429, "Groq rate limit reached. Retry later."],
+  timeout: [504, "Groq timed out. Retry."],
+  invalid: [502, "Invalid or incomplete Groq response."],
+  model: [503, "Check GROQ_MODEL and model access."],
+  worker: [503, "Check the Python environment and Groq SDK."],
+  unavailable: [503, "Groq unavailable. Retry later."],
+};
 let busy = false;
 const serve = http.createServer(async (req, res) => {
   res.setHeader(
@@ -24,7 +34,12 @@ const serve = http.createServer(async (req, res) => {
     const [path, type] = files[req.url];
     return send(200, fs.readFileSync(path), type);
   }
-  if (req.url === "/mode") return send(200, { ai });
+  if (req.url === "/mode")
+    return send(200, {
+      ai,
+      model: groq.configured(),
+      openai: !!process.env.OPENAI_API_KEY,
+    });
   if (
     req.method !== "POST" ||
     req.url !== "/review" ||
@@ -49,9 +64,27 @@ const serve = http.createServer(async (req, res) => {
     );
     stage =
       "Analysis incomplete. Check model access or retry. No new review saved.";
-    const result = await review(text, ai ? ask : null);
+    const mode = req.headers["x-mode"] || "groq";
+    if (mode === "groq" && !ai) throw Error("key");
+    if (
+      !["groq", "demo", "openai"].includes(mode) ||
+      (mode === "openai" && !process.env.OPENAI_API_KEY)
+    )
+      return send(400, { error: "Select an available analysis mode." });
+    const result = await review(
+      text,
+      mode === "groq" ? groq.session() : mode === "openai" ? ask : null,
+    );
     send(200, { ...result, text });
   } catch (e) {
+    if (Object.hasOwn(errors, e.message)) {
+      const [code, message] = errors[e.message];
+      return send(code, {
+        error:
+          message +
+          " No new review saved. Demo mode requires explicit selection.",
+      });
+    }
     send(422, { error: stage });
   } finally {
     busy = false;

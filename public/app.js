@@ -10,7 +10,8 @@ let r = JSON.parse(localStorage.getItem("review") || "null"),
   page = r ? 1 : 0,
   index = 0,
   file,
-  ai;
+  ai,
+  config;
 const tabs = ["Overview", "Clause review", "Coverage & history"];
 const tag = (s) =>
   '<small class="' + s.split(" ")[0] + '">' + esc(s) + "</small>";
@@ -38,7 +39,12 @@ ${button("Load Northwind sample", "sample", "sample")}
 <label>Company playbook<select><option>Zycus standard · 7 rules</option></select></label>
 <p id="error" role="alert"></p>
 ${button("Analyse contract →", "analyse", "primary")} ${r ? button("Resume review", "1") : ""}
-<p>${ai ? "Analysis sends extracted text to OpenAI." : "Rule-based demo. No model calls."} Use sample data only. The latest review is saved in this browser.</p></article></section>`;
+<label>Analysis mode<select id="provider"><option value="groq" ${ai ? "" : "disabled"}>GroqCloud · ${esc(config.model)} ${ai ? "" : "(key missing)"}</option>${config.openai ? '<option value="openai">OpenAI · legacy</option>' : ""}<option value="demo">Deterministic demo · no model calls</option></select></label>
+<p>Live analysis sends extracted text to the selected provider. Use sample data only. The latest review is saved in this browser.</p></article></section>`;
+  const update = () =>
+    ($("#mode").textContent = $("#provider").selectedOptions[0].textContent);
+  $("#provider").onchange = update;
+  update();
   $(".drop input").onchange = (e) => choose(e.target.files[0]);
   $(".drop").ondragover = (e) => e.preventDefault();
   $(".drop").ondrop = (e) => {
@@ -72,7 +78,10 @@ async function analyse() {
   $("#error").textContent = "Extracting clauses and checking the playbook…";
   const res = await fetch("/review", {
     method: "POST",
-    headers: { "X-Document": encodeURIComponent(file.name) },
+    headers: {
+      "X-Document": encodeURIComponent(file.name),
+      "X-Mode": $("#provider").value,
+    },
     body: file,
   });
   const data = await res.json();
@@ -84,6 +93,7 @@ async function analyse() {
 }
 function render() {
   if (!page) return intake();
+  $("#mode").textContent = r.mode;
   const a = r.findings,
     rules = a.filter((f) => f.policy),
     n = (fn) => a.filter(fn).length;
@@ -94,6 +104,7 @@ function render() {
     )
     .join("");
   main.innerHTML = `<div class="flex"><div><label>CONTRACT REVIEW</label><h1>${esc(r.name)}</h1>${esc(r.vendor)} &nbsp; · &nbsp; Zycus standard &nbsp; · &nbsp; ${r.mode}</div><div>${button("New review", "0")} ${button("↓ Draft", "draft")} ${button("↓ Export report", "export", "primary")}</div></div>
+${r.stages ? '<details><summary>AI request details</summary>'+r.stages.map(s=>'<p>'+esc(s.stage+' · '+s.model+' · '+s.format+(s.fallback?' · secondary model after '+s.fallback:''))+'</p>').join('')+'</details>':''}
 <nav>${tabs.map((t, i) => button(t, i + 1, i + 1 === page ? "active" : "")).join("")}${button("Clear data", "clear")}</nav>
 ${
   page === 1
@@ -279,8 +290,8 @@ main.onclick = async (e) => {
 fetch("/mode")
   .then((res) => res.json())
   .then((x) => {
+    config = x;
     ai = x.ai;
-    $("#mode").textContent = ai ? "OpenAI enabled" : "Deterministic demo";
     render();
   })
   .catch(() => (main.textContent = "Cannot reach server. Reload to retry."));
