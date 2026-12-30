@@ -16,6 +16,7 @@
     "pdf-parse": "^2.4.5"
   },
   "devDependencies": {
+    "jszip": "^3.10.2",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3"
   },

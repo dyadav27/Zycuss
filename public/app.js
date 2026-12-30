@@ -33,7 +33,7 @@ const status = (f) =>
 function intake() {
   file = null;
   main.innerHTML = `<section class="intake"><label>NEW REVIEW</label><h1>Analyse a vendor agreement</h1><p>Compare contract language with your procurement playbook.</p>
-<article><label class="drop"><strong>↑ &nbsp; Choose a contract or drop it here</strong><p>DOCX, searchable PDF or UTF-8 TXT · 3 MB maximum</p><input type=file accept=".docx,.pdf,.txt"></label>
+<article><label class="drop"><strong>↑ &nbsp; Choose a contract or drop it here</strong><p>DOCX, PDF · scanned pages use ${esc(config.ocr)} OCR or UTF-8 TXT · 3 MB maximum</p><input type=file accept=".docx,.pdf,.txt"></label>
 ${button("Load Northwind sample", "sample", "sample")}
 <div class="fields"><label>Contract name<input id="name"></label><label>Vendor name<input id="vendor"></label></div>
 <label>Company playbook<select><option>Zycus standard · 7 rules</option></select></label>
@@ -76,7 +76,8 @@ async function analyse() {
   if (!file || !name || !vendor)
     throw Error("Choose a valid agreement and fill both names.");
   $("article").inert = true;
-  $("#error").textContent = "Extracting clauses and checking the playbook…";
+  $("#error").textContent =
+    "Extracting pages and checking the playbook. Live reviews may pause for the rolling token budget…";
   const res = await fetch("/review", {
     method: "POST",
     headers: {
@@ -93,8 +94,30 @@ async function analyse() {
     throw Error(
       [
         data.error,
+        data.retryAfter
+          ? "Retry after " +
+            data.retryAfter +
+            " seconds (" +
+            new Date(Date.now() + 1000 * data.retryAfter).toLocaleTimeString() +
+            ")."
+          : "",
         ...(data.stages || []).map(
-          (s) => s.stage + " · " + s.state + " · " + s.model,
+          (s) =>
+            s.stage +
+            " · " +
+            s.state +
+            " · " +
+            s.model +
+            (s.requests || [])
+              .map(
+                (q) =>
+                  " · HTTP " +
+                  (q.status || "unavailable") +
+                  " · " +
+                  (q.totalTokens ?? "unknown") +
+                  " tokens",
+              )
+              .join(""),
         ),
       ].join("  "),
     );
@@ -102,6 +125,106 @@ async function analyse() {
   index = 0;
   page = 1;
   render();
+}
+function processing() {
+  const pages = r.pages || [],
+    scans = pages.filter((p) => ["Tesseract", "PaddleOCR"].includes(p.method));
+  const warnings = pages.flatMap((p) =>
+    p.warnings.map((w) => "Page " + p.page + " · " + w),
+  );
+  const summary = pages.length
+    ? pages[0].method === "Mammoth DOCX" || pages[0].method === "UTF-8 TXT"
+      ? pages[0].method
+      : pages.filter((p) => p.method === "Digital PDF" && !p.uncertain).length +
+        " digital · " +
+        scans.length +
+        " OCR · " +
+        pages.filter((p) => p.uncertain).length +
+        " to verify"
+    : "";
+  const details = (r.stages || [])
+    .map(
+      (s) =>
+        "<h3>" +
+        esc(
+          s.stage +
+            (s.retry ? " retry" : "") +
+            " · " +
+            s.state +
+            " · " +
+            s.model,
+        ) +
+        "</h3>" +
+        (s.requests || [])
+          .map(
+            (t) =>
+              "<p>" +
+              esc(
+                [
+                  t.model,
+                  "HTTP " + (t.status || "connection failure"),
+                  "≈" + t.estimatedInput + " input reserved",
+                  t.totalTokens != null
+                    ? t.promptTokens +
+                      " prompt + " +
+                      t.completionTokens +
+                      " completion = " +
+                      t.totalTokens +
+                      " total"
+                    : "usage unavailable",
+                  t.remainingTokens != null
+                    ? t.remainingTokens + " tokens left"
+                    : "",
+                  t.resetTokens ? "token reset " + t.resetTokens : "",
+                  t.remainingRequests != null
+                    ? t.remainingRequests + " requests left"
+                    : "",
+                  t.resetRequests ? "request reset " + t.resetRequests : "",
+                  t.retryAfter ? "retry after " + t.retryAfter : "",
+                  t.budgetWait ? "budget wait " + t.budgetWait + "s" : "",
+                  t.retry ? "retry" : "",
+                  t.fallback ? "fallback" : "",
+                  t.requestId,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              ) +
+              "</p>",
+          )
+          .join("") +
+        esc(
+          s.error ||
+            (s.format || "") + " · " + s.passed + "/" + s.total + " verified",
+        ),
+    )
+    .join("");
+  return (
+    (warnings.length
+      ? '<p class="reviewNote">' + esc(warnings.join(" ")) + "</p>"
+      : "") +
+    "<details><summary>Processing details · " +
+    esc(summary) +
+    "</summary>" +
+    pages
+      .map(
+        (p) =>
+          "<p>" +
+          esc(
+            "Page " +
+              p.page +
+              " · " +
+              p.method +
+              (p.confidence != null
+                ? " · OCR mean " + p.confidence + "/100"
+                : "") +
+              (p.rotation ? " · rotated " + p.rotation + "°" : ""),
+          ) +
+          "</p>",
+      )
+      .join("") +
+    details +
+    "</details>"
+  );
 }
 function render() {
   if (!page) return intake();
@@ -116,7 +239,7 @@ function render() {
     )
     .join("");
   main.innerHTML = `<div class="flex"><div><label>CONTRACT REVIEW</label><h1>${esc(r.name)}</h1>${esc(r.vendor)} &nbsp; · &nbsp; Zycus standard &nbsp; · &nbsp; ${r.mode}</div><div>${button("New review", "0")} ${button("↓ Draft", "draft")} ${button("↓ Export report", "export", "primary")}</div></div>
-${r.stages ? "<details><summary>GroqCloud · processing details</summary>" + r.stages.map((s) => "<p>" + esc(s.stage + (s.retry ? " retry" : "") + " · " + (s.state || "Completed") + " · " + s.model + " · " + (s.format || s.error) + (s.total ? " · " + s.passed + "/" + s.total + " verified" : "") + (s.fallback ? " · secondary model after " + s.fallback : "")) + "</p>").join("") + "</details>" : ""}
+${processing()}
 <nav>${tabs.map((t, i) => button(t, i + 1, i + 1 === page ? "active" : "")).join("")}${button("Clear data", "clear")}</nav>
 ${
   page === 1
@@ -171,7 +294,7 @@ function workspace(a) {
     edit = d?.edit ?? f.edit;
   return `<div class="layout"><aside>${a.map((v, i) => button(v.ref + "   " + v.title + " · " + status(v), "f" + i, i === index ? "selected" : "")).join("")}</aside>
 <article><div class="flex"><h2>${esc(f.ref)} &nbsp; ${f.title}</h2>${tag(f.status)}</div>
-<label>SOURCE EVIDENCE</label><blockquote>${f.evidence || f.quote ? esc(f.original).replace(esc(f.evidence || f.quote), () => "<mark>" + esc(f.evidence || f.quote) + "</mark>") : esc(f.original) || "No match"}</blockquote>
+<label>SOURCE EVIDENCE · ${esc((f.pages || []).map((p) => "p. " + p.page + " " + p.method).join(", "))}</label><blockquote>${f.evidence || f.quote ? esc(f.original).replace(esc(f.evidence || f.quote), () => "<mark>" + esc(f.evidence || f.quote) + "</mark>") : esc(f.original) || "No match"}</blockquote>
 <label>${f.policy?.source || "Outside playbook"}</label><p>${esc(f.policy?.rule || "No matching rule")}</p>
 <b>${esc(f.why)}</b><p>${esc(f.impact || f.policy?.impact || "An exclusion may limit recovery.")}</p>
 <div class="info"><span class="risk">Risk ${tag(f.risk)}</span> Priority ${tag(f.priority)} Confidence ${tag(f.confidence)}<p><b>Confidence</b> · ${esc(f.basis)}</p><p><b>Negotiation</b> · ${esc(f.rationale)} ${esc(f.negotiate)}</p></div>
