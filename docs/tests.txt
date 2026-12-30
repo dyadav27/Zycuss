@@ -1,0 +1,22 @@
+✔ 7 rules and 8 sections (2.7777ms)
+✔ termination (0.6012ms)
+✔ renewal (0.255ms)
+✔ payment (0.2021ms)
+✔ data (0.2013ms)
+✔ indemnity (0.2158ms)
+✔ cap (0.2321ms)
+✔ law (0.1918ms)
+✔ damages (0.2537ms)
+✔ isolate agreement despite introductory title mention (0.4545ms)
+✔ invalid uploads (44.509ms)
+✔ missing and compliant (0.5574ms)
+✔ model errors and incomplete responses (0.4455ms)
+✔ second model stage vetoes ungrounded language (0.7628ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 553.9227

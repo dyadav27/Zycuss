@@ -1,0 +1,37 @@
+{
+  "cap": {
+    "rule": "Liability cap must not exceed 12 months of fees paid under the agreement.",
+    "impact": "Uncapped or excessive liability exposure is a standard deal-breaker for procurement contracts.",
+    "source": "Track B §2 · row 1"
+  },
+  "termination": {
+    "rule": "Termination for convenience requires at least 30 days' written notice.",
+    "impact": "Shorter notice periods don't give enough time to transition critical procurement workflows.",
+    "source": "Track B §2 · row 2"
+  },
+  "renewal": {
+    "rule": "Auto-renewal terms must include a notice period of at least 30 days before renewal, and must be cancellable without penalty.",
+    "impact": "Silent auto-renewals with penalties trap the company into unwanted terms.",
+    "source": "Track B §2 · row 3"
+  },
+  "data": {
+    "rule": "Data ownership: all data processed under the agreement remains the property of Zycus (or its customer, where applicable).",
+    "impact": "Ambiguous data ownership clauses create downstream compliance and IP risk.",
+    "source": "Track B §2 · row 4"
+  },
+  "indemnity": {
+    "rule": "Indemnification must be mutual, not one-sided.",
+    "impact": "One-sided indemnification unfairly shifts risk onto Zycus.",
+    "source": "Track B §2 · row 5"
+  },
+  "payment": {
+    "rule": "Payment terms should be Net 30 or longer; anything shorter needs escalation.",
+    "impact": "Shorter payment cycles create working-capital strain and are non-standard.",
+    "source": "Track B §2 · row 6"
+  },
+  "law": {
+    "rule": "Governing law/jurisdiction should be a mutually neutral or Zycus-favorable jurisdiction, not automatically the counterparty's home jurisdiction.",
+    "impact": "Unfavorable jurisdiction increases legal cost and risk if disputes arise.",
+    "source": "Track B §2 · row 7"
+  }
+}

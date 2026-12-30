@@ -1,0 +1,63 @@
+const http = require("node:http"),
+  fs = require("node:fs");
+const { parse } = require("./src/parser"),
+  { review, ask } = require("./src/review");
+const ai = !!process.env.OPENAI_API_KEY;
+let busy = false;
+const serve = http.createServer(async (req, res) => {
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; frame-ancestors 'none'",
+  );
+  res.setHeader("Cache-Control", "no-store");
+  function send(status, body, type = "application/json") {
+    res.writeHead(status, { "Content-Type": type + "; charset=utf-8" });
+    res.end(type === "application/json" ? JSON.stringify(body) : body);
+  }
+  const files = {
+    "/": ["public/index.html", "text/html"],
+    "/app.js": ["public/app.js", "text/javascript"],
+    "/style.css": ["public/style.css", "text/css"],
+    "/sample.txt": ["data/sample.txt", "text/plain"],
+  };
+  if (Object.hasOwn(files, req.url)) {
+    const [path, type] = files[req.url];
+    return send(200, fs.readFileSync(path), type);
+  }
+  if (req.url === "/mode") return send(200, { ai });
+  if (
+    req.method !== "POST" ||
+    req.url !== "/review" ||
+    !req.headers["x-document"]
+  )
+    return send(404, {});
+  if (busy)
+    return send(429, { error: "Another analysis is running. Retry shortly." });
+  busy = true;
+  let stage =
+    "Could not read file. Use UTF-8 TXT, DOCX or searchable PDF under 3 MB.";
+  try {
+    let size = 0,
+      chunks = [];
+    for await (const chunk of req) {
+      if ((size += chunk.length) > 3000000) throw Error();
+      chunks.push(chunk);
+    }
+    const text = await parse(
+      decodeURIComponent(req.headers["x-document"]),
+      Buffer.concat(chunks),
+    );
+    stage =
+      "Analysis incomplete. Check model access or retry. No new review saved.";
+    const result = await review(text, ai ? ask : null);
+    send(200, { ...result, text });
+  } catch (e) {
+    send(422, { error: stage });
+  } finally {
+    busy = false;
+  }
+});
+serve.listen(
+  process.env.PORT || 4317,
+  process.env.RENDER ? "0.0.0.0" : "127.0.0.1",
+);

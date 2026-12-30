@@ -1,0 +1,286 @@
+const $ = (s) => document.querySelector(s),
+  main = $("main");
+const esc = (v) =>
+  String(v ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+let r = JSON.parse(localStorage.getItem("review") || "null"),
+  page = r ? 1 : 0,
+  index = 0,
+  file,
+  ai;
+const tabs = ["Overview", "Clause review", "Coverage & history"];
+const tag = (s) =>
+  '<small class="' + s.split(" ")[0] + '">' + esc(s) + "</small>";
+const button = (label, action, cls = "") =>
+  '<button class="' +
+  cls +
+  '" data-action="' +
+  action +
+  '">' +
+  esc(label) +
+  "</button>";
+const status = (f) =>
+  r.decisions[f.id]?.state ||
+  (f.escalate
+    ? "Legal review"
+    : f.status === "Compliant"
+      ? "Checked"
+      : "Pending");
+function intake() {
+  file = null;
+  main.innerHTML = `<section class="intake"><label>NEW REVIEW</label><h1>Analyse a vendor agreement</h1><p>Compare contract language with your procurement playbook.</p>
+<article><label class="drop"><strong>↑ &nbsp; Choose a contract or drop it here</strong><p>DOCX, searchable PDF or UTF-8 TXT · 3 MB maximum</p><input type=file accept=".docx,.pdf,.txt"></label>
+${button("Load Northwind sample", "sample", "sample")}
+<div class="fields"><label>Contract name<input id="name"></label><label>Vendor name<input id="vendor"></label></div>
+<label>Company playbook<select><option>Zycus standard · 7 rules</option></select></label>
+<p id="error" role="alert"></p>
+${button("Analyse contract →", "analyse", "primary")} ${r ? button("Resume review", "1") : ""}
+<p>${ai ? "Analysis sends extracted text to OpenAI." : "Rule-based demo. No model calls."} Use sample data only. The latest review is saved in this browser.</p></article></section>`;
+  $(".drop input").onchange = (e) => choose(e.target.files[0]);
+  $(".drop").ondragover = (e) => e.preventDefault();
+  $(".drop").ondrop = (e) => {
+    e.preventDefault();
+    choose(e.dataTransfer.files[0]);
+  };
+}
+function choose(f, sample = false) {
+  file = f;
+  $("#error").textContent = "";
+  $(".drop strong").textContent = f?.name || "Choose a contract";
+  $("#name").value = sample
+    ? "Vendor Services Agreement"
+    : f?.name.replace(/\.[^.]+$/, "") || "";
+  $("#vendor").value = sample ? "Northwind Vendor Solutions Pvt. Ltd." : "";
+  if (!f?.size || f.size > 3000000 || !/\.(pdf|docx|txt)$/i.test(f.name)) {
+    file = null;
+    $("#error").textContent = "Choose a supported, nonempty file up to 3 MB.";
+  }
+}
+function save(next) {
+  localStorage.setItem("review", JSON.stringify(next));
+  r = next;
+}
+async function analyse() {
+  const name = $("#name").value.trim(),
+    vendor = $("#vendor").value.trim();
+  if (!file || !name || !vendor)
+    throw Error("Choose a valid agreement and fill both names.");
+  $("article").inert = true;
+  $("#error").textContent = "Extracting clauses and checking the playbook…";
+  const res = await fetch("/review", {
+    method: "POST",
+    headers: { "X-Document": encodeURIComponent(file.name) },
+    body: file,
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error);
+  save({ ...data, name, vendor, decisions: {}, history: [] });
+  index = 0;
+  page = 1;
+  render();
+}
+function render() {
+  if (!page) return intake();
+  const a = r.findings,
+    rules = a.filter((f) => f.policy),
+    n = (fn) => a.filter(fn).length;
+  const rows = a
+    .map(
+      (f, i) =>
+        `<button class="row" data-action="f${i}"><span>${esc(f.ref)} &nbsp; <b>${f.title}</b></span>${tag(f.status)}${tag(f.priority)}${tag(f.confidence)}<span>${status(f)}</span></button>`,
+    )
+    .join("");
+  main.innerHTML = `<div class="flex"><div><label>CONTRACT REVIEW</label><h1>${esc(r.name)}</h1>${esc(r.vendor)} &nbsp; · &nbsp; Zycus standard &nbsp; · &nbsp; ${r.mode}</div><div>${button("New review", "0")} ${button("↓ Draft", "draft")} ${button("↓ Export report", "export", "primary")}</div></div>
+<nav>${tabs.map((t, i) => button(t, i + 1, i + 1 === page ? "active" : "")).join("")}${button("Clear data", "clear")}</nav>
+${
+  page === 1
+    ? `<div class="metrics">${Object.entries({
+        Clauses: r.clauses.length,
+        "Rules located":
+          rules.filter((f) => f.original).length + "/" + rules.length,
+        Deviations: n((f) => f.status === "Deviation"),
+        "Critical or important": n((f) =>
+          ["Critical", "Important"].includes(f.priority),
+        ),
+        "Awaiting review": n((f) =>
+          ["Legal review", "Pending", "Escalated"].includes(status(f)),
+        ),
+      })
+        .map(
+          ([k, v]) => "<article>" + k + "<strong>" + v + "</strong></article>",
+        )
+        .join("")}</div>
+<article class="queue"><div class="flex"><h2>Negotiation queue</h2>${button("Review clauses →", "2")}</div><div class="row"><label>PROVISION</label><label>RESULT</label><label>PRIORITY</label><label>CONFIDENCE</label><label>DECISION</label></div>${rows}</article>`
+    : page === 2
+      ? workspace(a)
+      : coverage(rules)
+}
+<footer>Draft review only. Acceptance applies to the proposed edit. Contract approval and signature remain with authorised people.</footer>`;
+  if (page === 2 && $("#draft"))
+    $("#draft").oninput = () => {
+      $("#diff").innerHTML = diff(a[index].quote, $("#draft").value);
+    };
+}
+function diff(a, b) {
+  let x = a.split(/\s+/),
+    y = b.split(/\s+/),
+    i = 0,
+    j = 0;
+  while (i < Math.min(x.length, y.length) && x[i] === y[i]) i++;
+  while (j < Math.min(x.length, y.length) - i && x.at(-1 - j) === y.at(-1 - j))
+    j++;
+  return (
+    esc(x.slice(0, i).join(" ")) +
+    " <del>" +
+    esc(x.slice(i, x.length - j).join(" ")) +
+    "</del> <ins>" +
+    esc(y.slice(i, y.length - j).join(" ")) +
+    "</ins> " +
+    esc(x.slice(x.length - j).join(" "))
+  );
+}
+function workspace(a) {
+  const f = a[index],
+    d = r.decisions[f.id],
+    edit = d?.edit ?? f.edit;
+  return `<div class="layout"><aside>${a.map((v, i) => button(v.ref + "   " + v.title + " · " + status(v), "f" + i, i === index ? "selected" : "")).join("")}</aside>
+<article><div class="flex"><h2>${esc(f.ref)} &nbsp; ${f.title}</h2>${tag(f.status)}</div>
+<label>SOURCE EVIDENCE</label><blockquote>${f.quote ? esc(f.original).replace(esc(f.quote), () => "<mark>" + esc(f.quote) + "</mark>") : esc(f.original) || "No match"}</blockquote>
+<label>${f.policy?.source || "Outside playbook"}</label><p>${esc(f.policy?.rule || "No matching rule")}</p>
+<b>${esc(f.why)}</b><p>${esc(f.policy?.impact || "An exclusion may limit recovery.")}</p>
+<div class="info">Risk ${tag(f.risk)} Priority ${tag(f.priority)} Confidence ${tag(f.confidence)}<p>${f.rationale} ${f.basis}</p></div>
+${edit ? `<h3>Proposed change</h3><div id="diff">${diff(f.quote, edit)}</div><label>Replacement text<textarea id="draft" rows="4">${esc(edit)}</textarea></label>` : ""}
+<label>Reviewer comment · ${status(f)}<textarea id="comment" rows="2">${esc(d?.comment)}</textarea></label>
+${edit ? button("Accept edit", "Accepted", "primary") + button("Reject", "Rejected") : ""}${button("Escalate to legal", "Escalated")}${button("Save notes & draft", "save")}
+</article></div>`;
+}
+function coverage(rules) {
+  return `<article><h2>Playbook coverage</h2>${rules.map((f) => button(f.status + "   /   " + f.policy.rule, "f" + r.findings.indexOf(f), "rule")).join("")}
+<h3>Outside the playbook</h3>${r.findings
+    .filter((f) => !f.policy)
+    .map((f) => esc(f.title + " · " + f.why))
+    .join("")}${r.unmapped.map((c) => "<p>" + esc(c.text) + "</p>").join("")}
+<h2>Decision history</h2>${r.history.map((h) => "<p>" + esc(h.time + " · " + h.title + " · " + h.state + " — " + h.comment) + "</p>").join("") || "No decisions recorded."}
+<details><summary>Full extracted agreement</summary><blockquote>${esc(r.text)}</blockquote></details></article>`;
+}
+main.onclick = async (e) => {
+  const k = e.target.closest("button")?.dataset.action;
+  if (!k) return;
+  try {
+    if (k === "sample") {
+      const res = await fetch("/sample.txt");
+      if (!res.ok) throw Error("Sample unavailable");
+      return choose(new File([await res.blob()], "Northwind.txt"), true);
+    }
+    if (k === "analyse") return await analyse();
+    if (k === "clear") {
+      if (confirm("Delete this browser’s saved review?")) {
+        localStorage.removeItem("review");
+        r = null;
+        page = 0;
+      } else return;
+    } else if (k === "draft") {
+      const patches = r.findings
+        .filter((f) => r.decisions[f.id]?.state === "Accepted")
+        .map((f) => {
+          const start = r.text.indexOf(f.quote);
+          if (start < 0 || r.text.lastIndexOf(f.quote) !== start)
+            throw Error(
+              "Repeated text. Apply the change manually using the report.",
+            );
+          return {
+            start,
+            end: start + f.quote.length,
+            value: r.decisions[f.id].edit,
+          };
+        })
+        .sort((a, b) => b.start - a.start);
+      let text = r.text,
+        limit = text.length;
+      for (const p of patches) {
+        if (p.end > limit)
+          throw Error("Overlapping edits. Resolve them in the review first.");
+        text = text.slice(0, p.start) + p.value + text.slice(p.end);
+        limit = p.start;
+      }
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(
+        new Blob(["WORKING DRAFT · NOT APPROVED\n\n", text], {
+          type: "text/plain",
+        }),
+      );
+      link.download = "draft.txt";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
+    } else if (k === "export") {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(
+        new Blob(
+          [
+            JSON.stringify(
+              {
+                ...r,
+                notice: "Draft only. No contract approval.",
+                findings: r.findings.map((f) => ({
+                  ...f,
+                  decision: status(f),
+                })),
+              },
+              null,
+              2,
+            ),
+          ],
+          { type: "application/json" },
+        ),
+      );
+      link.download = "review.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
+    } else if (/^\d$/.test(k)) page = +k;
+    else if (k.startsWith("f")) {
+      index = +k.slice(1);
+      page = 2;
+    } else {
+      const f = r.findings[index],
+        edit = $("#draft")?.value.trim() || "",
+        comment = $("#comment").value;
+      if (f.edit && !edit) throw Error("Enter replacement text.");
+      const entry = {
+        time: new Date().toLocaleString(),
+        title: f.title,
+        state:
+          k === "save"
+            ? edit !== (r.decisions[f.id]?.edit ?? f.edit)
+              ? "Pending"
+              : status(f)
+            : k,
+        edit,
+        comment,
+      };
+      save({
+        ...r,
+        decisions: { ...r.decisions, [f.id]: entry },
+        history: [entry, ...r.history],
+      });
+    }
+    render();
+  } catch (err) {
+    if ($("#error")) {
+      $("article").inert = false;
+      $("#error").textContent = err.message;
+    } else alert(err.message);
+  }
+};
+fetch("/mode")
+  .then((res) => res.json())
+  .then((x) => {
+    ai = x.ai;
+    $("#mode").textContent = ai ? "OpenAI enabled" : "Deterministic demo";
+    render();
+  })
+  .catch(() => (main.textContent = "Cannot reach server. Reload to retry."));
