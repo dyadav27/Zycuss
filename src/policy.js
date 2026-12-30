@@ -49,15 +49,15 @@ function assess(id, s, policy) {
       s.match(/[^.]*consequential damages[^.]*/i)?.[0].trim(),
     );
   if (id === "cap") {
-    const matches = [...s.matchAll(/\\b(?:fees|payments)[^.]{0,100}?\\b(?:(?:[a-z-]+\\s*)?\\(\\s*(\\d+)\\s*\\)|(\\d+))\\s+months?\\b/gi)];
+    const matches = [...s.matchAll(/\b(?:fees|payments)[^.]{0,100}?\b((?:[a-z-]+\s*)?\(\s*\d+\s*\)|\d+)\s+months?\b/gi)];
     if (matches.length !== 1) return unclear("Could not isolate one unambiguous fees-based liability-cap period. Confirm the cap wording.");
     const m = matches[0];
-    const months = Number(m[1] || m[2]);
-    const group = m[1] ? 1 : 2;
-    const start = m.index + m[0].lastIndexOf(m[group]);
+    const amount = m[1];
+    const months = Number(amount.match(/\d+/)[0]);
+    const start = m.index + m[0].lastIndexOf(amount);
     const q = s.trim();
     if (months <= 12) return result("Compliant", months + " months is within the 12-month ceiling.", q);
-    const edit = q.slice(0, start) + "12" + q.slice(start + String(months).length);
+    const edit = q.slice(0, start) + "12" + q.slice(start + amount.length);
     return result("Deviation", months + " months exceeds the 12-month ceiling.", q, edit);
   }
   if (id === "law")
