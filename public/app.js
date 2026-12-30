@@ -322,7 +322,16 @@ function workspace(a) {
     edit = d?.edit ?? f.edit;
   return `<div class="layout"><aside>${a.map((v, i) => button(v.ref + "   " + v.title + " · " + status(v), "f" + i, i === index ? "selected" : "")).join("")}</aside>
 <article><div class="flex"><h2>${esc(f.ref)} &nbsp; ${f.title}</h2>${tag(f.status)}</div>
-<label>SOURCE EVIDENCE · ${esc((f.pages || []).map((p) => "p. " + p.page + " " + p.method).join(", "))}</label><blockquote>${f.evidence || f.quote ? esc(f.original).replace(esc(f.evidence || f.quote), () => "<mark>" + esc(f.evidence || f.quote) + "</mark>") : esc(f.original) || "No match"}</blockquote>
+<label>SOURCE EVIDENCE · ${esc((f.pages || []).map((p) => "p. " + p.page + " " + p.method).filter((v, i, all) => all.indexOf(v) === i).join(", "))}</label>
+<div class="source-match-list">${(f.sourceMatches?.length ? f.sourceMatches : [{ ref: f.ref, text: f.original, pages: (f.pages || []).map((p) => p.page) }]).map((match, i) => {
+  const quote = f.sourceQuote || f.evidence || f.quote || "";
+  const sourceText = String(match.text || "");
+  const at = quote ? sourceText.indexOf(quote) : -1;
+  const shown = at >= 0
+    ? esc(sourceText.slice(0, at)) + '<mark class="source-match">' + esc(quote) + '</mark>' + esc(sourceText.slice(at + quote.length))
+    : esc(sourceText);
+  return '<blockquote class="source-match-card"><div class="source-match-meta">' + esc(match.ref || ("Source " + (i + 1))) + (match.pages?.length ? ' · p. ' + esc([...new Set(match.pages)].join(", ")) : "") + '</div><div>' + (shown || "No source text available.") + '</div></blockquote>';
+}).join("") || '<blockquote>No matching source text available.</blockquote>'}</div>
 <label>PLAYBOOK · ${esc(f.policy?.source || "Outside playbook")}</label><p>${esc(f.policy?.rule || "No matching rule")}</p>
 <label>ASSESSMENT · ${esc(f.analysisProvider || r.mode)}</label><b>${esc(f.why)}</b><p>${esc(f.impact || f.policy?.impact || "An exclusion may limit recovery.")}</p>
 <div class="info"><span class="risk">Risk ${tag(f.risk)}</span> Priority ${tag(f.priority)} Confidence ${tag(f.confidence)}<p><b>Confidence</b> · ${esc(f.basis)}</p><p><b>Negotiation</b> · ${esc(f.rationale)} ${esc(f.negotiate)}</p></div>
