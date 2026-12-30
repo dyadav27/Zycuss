@@ -30,7 +30,7 @@ for (const [id, pattern] of Object.entries({
   });
 }
 for (const [id, p] of Object.entries({
-  cap: /ceiling/,
+  cap: /within the 12-month ceiling/,
   law: /actual jurisdiction/,
   damages: /No rule/,
 }))
@@ -41,6 +41,16 @@ for (const [id, p] of Object.entries({
     a.ok(f.escalate && !f.edit);
     a.equal(f.status, id === "damages" ? "Policy gap" : "Ambiguous");
   });
+test("liability cap applies a 12-month ceiling", async () => {
+  const compliant = await get("cap");
+  a.equal(compliant.status, "Compliant");
+  a.match(compliant.why, /3 months is within the 12-month ceiling/);
+  a.ok(!compliant.edit && !compliant.escalate);
+  const above = await get("cap", sample.replace("THREE (3) MONTHS", "TWENTY-FOUR (24) MONTHS"));
+  a.equal(above.status, "Deviation");
+  a.match(above.edit, /12 MONTHS/);
+  a.ok(validate(sample.replace("THREE (3) MONTHS", "TWENTY-FOUR (24) MONTHS"), above));
+});
 test("isolate agreement despite introductory title mention", async () =>
   a.equal(
     await parse(
