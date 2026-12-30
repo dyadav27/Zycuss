@@ -44,7 +44,7 @@ const assert = require("node:assert/strict");
     assert.equal(result.findings.filter((f) => f.edit).length, 5);
     assert.equal(
       result.findings.find((f) => f.id === "cap").status,
-      "Ambiguous",
+      "Compliant",
     );
     assert.equal(
       result.findings.find((f) => f.id === "law").status,
