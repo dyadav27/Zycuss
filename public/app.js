@@ -32,12 +32,11 @@ const status = (f) =>
       : "Pending");
 function intake() {
   file = null;
-  main.innerHTML = `<section class="intake"><label>NEW REVIEW</label><h1>Analyse a vendor agreement</h1><p>Compare contract language with your procurement playbook.</p>
-<article><label class="drop"><strong>↑ &nbsp; Choose a contract or drop it here</strong><p>DOCX, PDF · scanned pages use ${esc(config.ocr)} OCR or UTF-8 TXT · 3 MB maximum</p><input type=file accept=".docx,.pdf,.txt"></label>
+  main.innerHTML = `<section class="intake"><label>NEW REVIEW</label><h1>Analyse a vendor agreement</h1><p>Use a synthetic contract for this public demo. Review suggestions before accepting edits.</p>
+<article><label class="drop"><strong>↑ &nbsp; Choose a contract or drop it here</strong><p>Searchable PDF, DOCX or UTF-8 TXT · 3 MB maximum</p><input type=file accept=".docx,.pdf,.txt"></label>
 ${button("Load Northwind sample", "sample", "sample")}
 <div class="fields"><label>Contract name<input id="name"></label><label>Vendor name<input id="vendor"></label></div>
 <label>Company playbook<select><option>Zycus standard · 7 rules</option></select></label>
-${config.access ? '<label>Demo access code<input id="access" type="password" autocomplete="off"></label>' : ""}
 <label>Analysis mode<select id="provider"><option value="groq" ${ai ? "" : "disabled"}>${config.groqAvailable ? "GroqCloud · " + esc(config.model) : config.gemini ? "Gemini · Groq unavailable" : "Live AI unavailable"}${config.groqAvailable && config.gemini ? " · Gemini backup" : ""}</option>${config.openai ? '<option value="openai">OpenAI · legacy</option>' : ""}<option value="demo">Deterministic demo · no model calls</option></select></label>
 <p id="privacy"></p><p id="error" role="alert"></p>
 ${button("Analyse contract", "analyse", "primary")} ${r ? button("Resume review", "1") : ""}
@@ -77,7 +76,7 @@ function choose(f, sample = false) {
   $("#vendor").value = sample ? "Northwind Vendor Solutions Pvt. Ltd." : "";
   if (!f?.size || f.size > 3000000 || !/\.(pdf|docx|txt)$/i.test(f.name)) {
     file = null;
-    $("#error").textContent = "Choose a supported, nonempty file up to 3 MB.";
+    $("#error").textContent = "Choose a nonempty PDF, DOCX or TXT file up to 3 MB.";
   }
 }
 function save(next) {
@@ -91,19 +90,18 @@ async function analyse() {
     throw Error("Choose a valid agreement and fill both names.");
   $("article").inert = true;
   $("#error").textContent =
-    "Extracting pages and checking the playbook. Live reviews may pause for the rolling token budget…";
+    "Extracting pages and checking the playbook. Please keep this tab open…";
   const res = await fetch("/review", {
     method: "POST",
     headers: {
       "X-Document": encodeURIComponent(file.name),
       "X-Mode": $("#provider").value,
-      ...(config.access
-        ? { Authorization: "Bearer " + $("#access").value }
-        : {}),
     },
     body: file,
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => {
+    throw Error("The review service did not respond. Wait a moment and try again.");
+  });
   if (!res.ok)
     throw Error(
       [
@@ -381,7 +379,7 @@ main.onclick = async (e) => {
           "s · " +
           ($("#provider").value === "demo"
             ? "Checking local rules"
-            : "Provider budget waits can take a minute.");
+            : "Live analysis may take a few minutes.");
       }, 1000);
       try {
         return await analyse();

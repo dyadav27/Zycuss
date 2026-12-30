@@ -7,7 +7,7 @@ const gemini = !!process.env.GEMINI_API_KEY?.trim();
 const groqAvailable = !!process.env.GROQ_API_KEY?.trim();
 const ai = groqAvailable || gemini;
 const errors = {
-  key: [401, "Check the server's Groq API key."],
+  key: [401, "Live analysis is unavailable."],
   oversize: [
     413,
     "A candidate exceeds the configured Groq request budget. Split the clause or review manually.",
@@ -56,7 +56,6 @@ const serve = http.createServer(async (req, res) => {
       )
         ? process.env.OCR_ENGINE
         : "auto",
-      access: gate.required,
       model: groq.configured(),
       openai: !!process.env.OPENAI_API_KEY,
     });
@@ -70,11 +69,9 @@ const serve = http.createServer(async (req, res) => {
       retryAfter: denied === 429 ? req.retryAfter || 60 : undefined,
       error: {
         400: "Invalid upload name.",
-        401: "Enter a valid demo access code.",
         403: "Invalid origin.",
         413: "Upload exceeds 3 MB.",
         429: "Local application review limit reached.",
-        503: "Public access requires server configuration.",
       }[denied],
     });
   }
@@ -120,7 +117,7 @@ const serve = http.createServer(async (req, res) => {
     send(200, { ...result, text });
   } catch (e) {
     if (e.code === "OCR_FAILED")
-      return send(422, { code: "OCR_FAILED", error: e.message });
+      return send(422, { code: "OCR_FAILED", error: "We could not read the scanned pages. Upload a searchable PDF or DOCX." });
     if (Object.hasOwn(errors, e.message)) {
       const [code, message] = errors[e.message];
       if (e.retryAfter) res.setHeader("Retry-After", String(e.retryAfter));
@@ -135,7 +132,7 @@ const serve = http.createServer(async (req, res) => {
         stages: session?.trace,
         error:
           message +
-          " No new review saved. Choose demo mode to continue locally.",
+          " No new review saved. Choose demo mode to continue without AI.",
       });
     }
     send(422, { error: stage, stages: session?.trace });

@@ -551,3 +551,5 @@ article > label {
     margin: 3px 0;
   }
 }
+
+.drop strong { overflow-wrap: anywhere; }

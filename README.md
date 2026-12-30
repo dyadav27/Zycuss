@@ -88,9 +88,9 @@ Run .venv/Scripts/python.exe -m unittest discover -s test for provider tests. Wi
 
 ## Deployment
 
-No deployment is required for local use. For a later Render deployment, use render.yaml with a Node 24 environment that has python3 and venv. Set GROQ_API_KEY and a random DEMO_ACCESS_TOKEN of at least 20 characters through the host secret settings. Set GROQ_MODEL if overriding the primary. Keep .env and its variants out of Git. Use HTTPS. The server binds externally only with RENDER set. Verify /mode and exercise the browser flow before sharing.
+The public demo accepts uploads without sign-in. Anyone with the URL can use provider quota. Set GROQ_API_KEY and optional GEMINI_API_KEY only in Render environment settings. Use HTTPS and synthetic contracts. Use searchable PDFs or DOCX unless OCR dependencies have been installed and verified separately.
 
-The public review endpoint fails closed without a configured access code when RENDER is set or NODE_ENV is production. The browser sends the code as a bearer token on each upload and does not store it. Static assets, the synthetic sample and provider availability are public. The default limit is six attempts per socket peer per minute and one concurrent review per process. A reverse proxy may put multiple visitors in one bucket. No forwarded IP headers are trusted. Add edge rate limiting and individual authentication before production use.
+The blueprint uses Node 24, starts with `node server.js` and checks `/mode`. Render supplies PORT and RENDER. No local .env is required. The default limit is six attempts per socket peer per minute and one concurrent review per process. A reverse proxy may put multiple visitors in one bucket. No forwarded IP headers are trusted. Add edge rate limiting and individual authentication before production use.
 
 Use synthetic documents only. Live input leaves the browser for the server and configured AI providers. Browser storage and downloaded files contain full text. Clear the review after use. The upload limits do not isolate compressed file parsing. No shared audit database, user accounts, messaging or signing.
 

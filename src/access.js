@@ -1,8 +1,5 @@
-const { timingSafeEqual } = require("node:crypto");
 function access(env = process.env) {
   const remote = !!env.RENDER || env.NODE_ENV === "production";
-  const token = env.DEMO_ACCESS_TOKEN || "";
-  const required = !!token || remote;
   const max = Math.min(
     remote ? 60 : 1000,
     Math.max(1, Math.floor(Number(env.APP_REVIEWS_PER_MINUTE) || 6)),
@@ -18,22 +15,21 @@ function access(env = process.env) {
       req.retryAfter = Math.ceil((bucket.until - now) / 1000);
       return 429;
     }
-    if (required) {
-      if (token.length < 20) return 503;
-      const provided = Buffer.from(req.headers.authorization || "");
-      const expected = Buffer.from("Bearer " + token);
-      if (
-        provided.length !== expected.length ||
-        !timingSafeEqual(provided, expected)
-      )
-        return 401;
-    }
     if (
       !remote &&
       !/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(req.headers.host || "")
     )
       return 403;
     if (req.headers["sec-fetch-site"] === "cross-site") return 403;
+    if (req.headers.origin) {
+      try {
+        const origin = new URL(req.headers.origin);
+        if (!["http:", "https:"].includes(origin.protocol) ||
+            origin.host !== req.headers.host?.toLowerCase()) return 403;
+      } catch {
+        return 403;
+      }
+    }
     if (Number(req.headers["content-length"]) > 3000000) return 413;
     try {
       const filename = decodeURIComponent(req.headers["x-document"] || "");
@@ -44,6 +40,6 @@ function access(env = process.env) {
     }
     return 0;
   }
-  return { required, check };
+  return { check };
 }
 module.exports = { access };
