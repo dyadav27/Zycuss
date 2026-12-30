@@ -36,23 +36,6 @@ function validate(text, f) {
 function route(f) {
   f.found = !!f.original;
   f.evaluated = !!(f.policy && f.found && (f.live ? f.evaluated : !f.blocked));
-  if (f.found && f.id === "cap") {
-    const n = f.original.match(/(\d+)\)?\s+months?/i)?.[1];
-    const max = Number(f.policy.rule.match(/\d+/)[0]);
-    hold(
-      f,
-      (n
-        ? n +
-          " months is " +
-          (Number(n) <= max ? "within" : "above") +
-          " the " +
-          max +
-          "-month ceiling. "
-        : "") +
-        "Track B guidance treats the ceiling as a floor. Clarify the intended policy before changing the cap.",
-    );
-    f.conflict = true;
-  }
   if (f.found && f.id === "law" && /headquarters/i.test(f.original))
     hold(
       f,
