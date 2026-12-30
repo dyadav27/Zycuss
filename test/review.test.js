@@ -92,3 +92,16 @@ test("second model stage vetoes ungrounded language", async () => {
   a.equal(calls, 2);
   a.ok(r.findings.every((f) => !f.edit));
 });
+
+
+test("ambiguous duplicate matches retain separate source passages and exact quote", async () => {
+  const duplicate = sample + "\n\n" +
+    "8. Additional indemnification\nVendor shall indemnify Customer against third-party claims.";
+  const f = await get("indemnity", duplicate);
+  a.equal(f.status, "Ambiguous");
+  a.ok(Array.isArray(f.sourceMatches));
+  a.ok(f.sourceMatches.length >= 2);
+  a.ok(f.sourceMatches.every((m) => m.text && m.ref));
+  a.ok(f.sourceQuote || f.sourceMatches.some((m) => m.text.includes("indemnif")));
+  a.equal(f.edit, "");
+});
