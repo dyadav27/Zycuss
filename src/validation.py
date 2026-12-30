@@ -59,6 +59,19 @@ def complex_edit(topic,q,edit):
             and not re.search(r'\b(vendor|customer)\b',e))
 
 
+def cap_period(text):
+    pattern = re.compile(
+        r"\\b(?:fees|payments)[^.]{0,100}?\\b(?:(?:[a-z-]+\\s*)?\\(\\s*(\\d+)\\s*\\)|(\\d+))\\s+months?\\b",
+        re.I,
+    )
+    hits = list(pattern.finditer(text))
+    if len(hits) != 1:
+        return None
+    match = hits[0]
+    group = 1 if match.group(1) else 2
+    return int(match.group(group)), match.start(group), match.end(group)
+
+
 def verify(stage,topic,item,row):
     source=item['original']
     policy=RULES.get(topic)
@@ -99,6 +112,15 @@ def verify(stage,topic,item,row):
             return issue('The edit targets a different passage.')
         if topic in TIMING:
             ok=timing_edit(topic,q,edit,minimum)
+        elif topic=='cap':
+            source_cap = cap_period(q)
+            target_cap = cap_period(edit)
+            if source_cap and target_cap:
+                normalized_source = q[:source_cap[1]] + '#' + q[source_cap[2]:]
+                normalized_edit = edit[:target_cap[1]] + '#' + edit[target_cap[2]:]
+                ok = source_cap[0] > 12 and target_cap[0] == 12 and normalized_source == normalized_edit
+            else:
+                ok = False
         else:
             if topic=='indemnity':
                 scope=re.search(r'Customer shall indemnify[^.]*\.\s*Vendor shall have no indemnification obligations[^.]*\.',source,re.I)
@@ -118,7 +140,18 @@ def verify(stage,topic,item,row):
     if set(re.findall(r'\d+',reasoning))-set(re.findall(r'\d+',source+' '+str(policy))):
         return issue('The explanation introduces an unsupported number.')
     if topic=='cap':
-        return issue('Conflicting liability guidance requires clarification.')
+        source_cap = cap_period(source)
+        quoted_cap = cap_period(q)
+        if not source_cap or not quoted_cap or source_cap[0] != quoted_cap[0]:
+            return issue('The fees-based liability-cap period could not be verified.')
+        expected = 'Compliant' if source_cap[0] <= 12 else 'Deviation'
+        if status != expected:
+            return issue('The liability-cap status does not match the 12-month ceiling.')
+        if status == 'Deviation' and row['propose'] != 'yes':
+            return issue('A clear above-ceiling cap requires a proposed correction.')
+        if status == 'Compliant' and row['propose'] != 'no':
+            return issue('A cap within the ceiling must not be marked for redlining.')
+        return row
     if topic=='law':
         return issue('Counsel must verify the jurisdiction and neutrality.')
     if not policy:
