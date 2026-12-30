@@ -1,5 +1,5 @@
 import unittest
-from src.validation import verify, RULES, timing_edit, complex_edit
+from src.validation import verify, RULES, timing_edit, complex_edit, cap_period
 from src.provider import validate
 
 
@@ -56,6 +56,25 @@ class Checks(unittest.TestCase):
         item=dict(ref='5',original=q+', and Vendor may use data.',evidence=q,policy=RULES['data'])
         self.assertTrue(verify('redlines','data',item,row.copy())['edit'].endswith('Insights and derivative works shall be owned by Vendor'))
         self.assertIn('issue',verify('redlines','data',item,dict(row,edit=e+' Extra license.')))
+
+    def test_liability_cap_ceiling(self):
+        source = "Vendor liability shall not exceed fees paid in the twenty-four (24) months preceding the claim."
+        item = dict(original=source, policy=RULES['cap'], ref='§3')
+        base = dict(ref='§3', quote=source, status='Deviation', why='Above ceiling',
+                    impact='Excessive exposure', confidence='High', risk='High',
+                    human='yes', propose='yes', basis='24 months exceeds 12 months',
+                    negotiate='Reduce the lookback to 12 months.')
+        self.assertEqual(verify('analysis', 'cap', item, base.copy())['status'], 'Deviation')
+        self.assertEqual(cap_period(source)[0], 24)
+        edit = source.replace('twenty-four (24)', '12')
+        draft = dict(ref='§3', quote=source, edit=edit, resolution='Reduces the lookback period.')
+        self.assertEqual(verify('redlines', 'cap', dict(item, evidence=source), draft)['edit'], edit)
+        compliant = source.replace('twenty-four (24)', 'three (3)')
+        compliant_item = dict(original=compliant, policy=RULES['cap'], ref='§3')
+        compliant_row = dict(base, quote=compliant, status='Compliant', propose='no')
+        self.assertEqual(verify('analysis', 'cap', compliant_item, compliant_row)['status'], 'Compliant')
+        self.assertIn('issue', verify('redlines', 'cap', dict(item, evidence=source),
+                                     dict(draft, edit=source.replace('24', '18'))))
 
     def test_bad_passage(self):
         job=dict(stage='analysis',input={'payment':dict(ref='1',passages=['Payment Net 15'])})
