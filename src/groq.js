@@ -138,10 +138,7 @@ function session(invoke = call) {
         .filter((s) => s.length >= 4),
       topic: f.title,
       policy: f.policy,
-      context:
-        f.id === "cap"
-          ? "Track B supplemental guidance describes a 12-month minimum. Reconcile with the supplied rule."
-          : "",
+      context: "",
     }));
     const analyse = (ids, retry = false) => stage(
       "analysis",
@@ -217,7 +214,7 @@ function session(invoke = call) {
         (retry
           ? "The previous edit failed scope validation. Use minimal changes. For data begin with All data processed and state whose property it remains. For indemnity use the original sentence with reciprocal party names. For renewal use a separate cancellation sentence with no qualifiers. "
           : "") +
-          "Write a specific replacement edit and a short explanation. Copy ref exactly. Edit the text in target. For payment, termination or renewal copy that sentence changing only the relevant number to the policy minimum. If renewal cancellation protection is absent append one short sentence expressly allowing cancellation without penalty. Use active voice for the cancellation right, identify either party and cancel the renewal, end the safeguard with the words without penalty. Preserve final sentence periods and ASCII punctuation. For data write one standalone sentence addressing ownership of all data processed under this Agreement by Zycus or its customer where applicable. Omit insights, derivative works and reuse because the application preserves their original wording separately. For indemnity write exactly ONE sentence starting with Each party. Preserve defend, hold harmless, claims, damages, liabilities, expenses and limit scope to the indemnifying party’s use of the services. Keep wording close to source. No additional sentences, obligations, conditions, review notes or commentary to the edit.",
+          "Write a specific replacement edit and a short explanation. Copy ref exactly. Edit the text in target. For payment, termination or renewal copy that sentence changing only the relevant number to the policy minimum. For liability cap, preserve the clause and change only a fees-based lookback period above 12 months to 12 months; never increase a cap period. If renewal cancellation protection is absent append one short sentence expressly allowing cancellation without penalty. Use active voice for the cancellation right, identify either party and cancel the renewal, end the safeguard with the words without penalty. Preserve final sentence periods and ASCII punctuation. For data write one standalone sentence addressing ownership of all data processed under this Agreement by Zycus or its customer where applicable. Omit insights, derivative works and reuse because the application preserves their original wording separately. For indemnity write exactly ONE sentence starting with Each party. Preserve defend, hold harmless, claims, damages, liabilities, expenses and limit scope to the indemnifying party’s use of the services. Keep wording close to source. No additional sentences, obligations, conditions, review notes or commentary to the edit.",
         map(list, (f) => {
           const target =
             f.id === "indemnity"
