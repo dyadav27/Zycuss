@@ -188,6 +188,7 @@ async function review(text, model, pages = []) {
         pages: c.pages.map((p) => p.page),
       })),
       ref: all.map((c) => c.ref).join(", ") || "—",
+      ...(q ? { sourceQuote: q } : {}),
       ...(model?.analyse
         ? {
             live: true,
