@@ -38,12 +38,26 @@ ${button("Load Northwind sample", "sample", "sample")}
 <div class="fields"><label>Contract name<input id="name"></label><label>Vendor name<input id="vendor"></label></div>
 <label>Company playbook<select><option>Zycus standard · 7 rules</option></select></label>
 ${config.access ? '<label>Demo access code<input id="access" type="password" autocomplete="off"></label>' : ""}
-<p id="error" role="alert"></p>
-${button("Analyse contract →", "analyse", "primary")} ${r ? button("Resume review", "1") : ""}
-<label>Analysis mode<select id="provider"><option value="groq" ${ai ? "" : "disabled"}>GroqCloud · ${esc(config.model)} ${ai ? "" : "(key missing)"}</option>${config.openai ? '<option value="openai">OpenAI · legacy</option>' : ""}<option value="demo">Deterministic demo · no model calls</option></select></label>
-<p>GroqCloud receives extracted contract text during live Groq analysis. Demo mode makes no AI calls. Use sample data only. The latest review is saved in this browser.</p></article></section>`;
-  const update = () =>
-    ($("#mode").textContent = $("#provider").selectedOptions[0].textContent);
+<label>Analysis mode<select id="provider"><option value="groq" ${ai ? "" : "disabled"}>${config.groqAvailable ? "GroqCloud · " + esc(config.model) : config.gemini ? "Gemini · Groq unavailable" : "Live AI unavailable"}${config.groqAvailable && config.gemini ? " · Gemini backup" : ""}</option>${config.openai ? '<option value="openai">OpenAI · legacy</option>' : ""}<option value="demo">Deterministic demo · no model calls</option></select></label>
+<p id="privacy"></p><p id="error" role="alert"></p>
+${button("Analyse contract", "analyse", "primary")} ${r ? button("Resume review", "1") : ""}
+</article></section>`;
+  const update = () => {
+    const provider = $("#provider");
+    $("#mode").textContent = provider.selectedOptions[0].textContent;
+    $("#privacy").textContent =
+      (provider.value === "demo"
+        ? "Local policy rules only. No AI calls."
+        : provider.value === "openai"
+          ? "Live mode sends extracted text to OpenAI."
+          : "Live mode sends selected passages to " +
+            (config.groqAvailable ? "GroqCloud" : "Gemini") +
+            (config.gemini && config.groqAvailable
+              ? " and, on failure, Gemini"
+              : "") +
+            ". Local rules take over if AI is unavailable.") +
+      " Use sample data. Only the latest review is saved in this browser.";
+  };
   $("#provider").onchange = update;
   update();
   $(".drop input").onchange = (e) => choose(e.target.files[0]);
@@ -152,7 +166,8 @@ function processing() {
             " · " +
             s.state +
             " · " +
-            s.model,
+            s.model +
+            (s.fallback ? " · " + s.fallback : ""),
         ) +
         "</h3>" +
         (s.requests || [])
@@ -161,7 +176,12 @@ function processing() {
               "<p>" +
               esc(
                 [
+                  t.provider,
                   t.model,
+                  t.durationMs != null ? t.durationMs + " ms" : "",
+                  t.success === false ? "Failed" : t.success ? "Completed" : "",
+                  t.validation,
+                  t.fallbackReason,
                   "HTTP " + (t.status || "connection failure"),
                   "≈" + t.estimatedInput + " input reserved",
                   t.totalTokens != null
@@ -199,6 +219,9 @@ function processing() {
     )
     .join("");
   return (
+    (r.localFallback
+      ? '<p class="reviewNote" role="status">AI was unavailable for part or all of this review. Deterministic rules were used for affected items. Check the source before accepting edits.</p>'
+      : "") +
     (warnings.length
       ? '<p class="reviewNote">' + esc(warnings.join(" ")) + "</p>"
       : "") +
@@ -232,27 +255,34 @@ function render() {
   const a = r.findings,
     rules = a.filter((f) => f.policy),
     n = (fn) => a.filter(fn).length;
+  const completed = n((f) =>
+    ["Accepted", "Rejected", "Checked"].includes(status(f)),
+  );
+  const outstanding = a.length - completed;
   const rows = a
     .map(
       (f, i) =>
-        `<button class="row" data-action="f${i}"><span>${esc(f.ref)} &nbsp; <b>${f.title}</b></span>${tag(f.status)}${tag(f.priority)}${tag(f.confidence)}<span>${status(f)}</span></button>`,
+        `<button class="row" data-action="f${i}"><span>${esc(f.ref)} &nbsp; <b>${f.title}</b></span>${tag(f.status)}${tag(f.priority)}${tag(f.confidence)}<span class="decision">${status(f)}</span></button>`,
     )
     .join("");
-  main.innerHTML = `<div class="flex"><div><label>CONTRACT REVIEW</label><h1>${esc(r.name)}</h1>${esc(r.vendor)} &nbsp; · &nbsp; Zycus standard &nbsp; · &nbsp; ${r.mode}</div><div>${button("New review", "0")} ${button("↓ Draft", "draft")} ${button("↓ Export report", "export", "primary")}</div></div>
+  main.innerHTML = `<div class="flex"><div><label>CONTRACT REVIEW</label><h1>${esc(r.name)}</h1>${esc(r.vendor)} &nbsp; · &nbsp; Zycus standard &nbsp; · &nbsp; ${esc(r.mode)}</div><div>${button("New review", "0")} ${button("Export draft", "draft")} ${button("Export report", "export", "primary")}</div></div>
 ${processing()}
 <nav>${tabs.map((t, i) => button(t, i + 1, i + 1 === page ? "active" : "")).join("")}${button("Clear data", "clear")}</nav>
 ${
   page === 1
-    ? `<div class="metrics">${Object.entries({
+    ? `<div class="progress"><strong>${completed} of ${a.length} resolved</strong><progress aria-label="Review progress" value="${completed}" max="${a.length}"></progress><span>${outstanding} open · ${n((f) => status(f) === "Escalated")} escalated</span></div>
+<div class="metrics">${Object.entries({
         Clauses: r.clauses.length,
         "Rules evaluated":
           rules.filter((f) => f.evaluated).length + "/" + rules.length,
         Deviations: n((f) => f.status === "Deviation"),
-        "Critical or important": n((f) =>
-          ["Critical", "Important"].includes(f.priority),
+        "Open high risks": n(
+          (f) =>
+            f.risk === "High" &&
+            !["Accepted", "Rejected", "Checked"].includes(status(f)),
         ),
-        "Awaiting review": n((f) =>
-          ["Legal review", "Pending", "Escalated"].includes(status(f)),
+        "Legal review": n((f) =>
+          ["Legal review", "Escalated"].includes(status(f)),
         ),
       })
         .map(
@@ -295,18 +325,18 @@ function workspace(a) {
   return `<div class="layout"><aside>${a.map((v, i) => button(v.ref + "   " + v.title + " · " + status(v), "f" + i, i === index ? "selected" : "")).join("")}</aside>
 <article><div class="flex"><h2>${esc(f.ref)} &nbsp; ${f.title}</h2>${tag(f.status)}</div>
 <label>SOURCE EVIDENCE · ${esc((f.pages || []).map((p) => "p. " + p.page + " " + p.method).join(", "))}</label><blockquote>${f.evidence || f.quote ? esc(f.original).replace(esc(f.evidence || f.quote), () => "<mark>" + esc(f.evidence || f.quote) + "</mark>") : esc(f.original) || "No match"}</blockquote>
-<label>${f.policy?.source || "Outside playbook"}</label><p>${esc(f.policy?.rule || "No matching rule")}</p>
-<b>${esc(f.why)}</b><p>${esc(f.impact || f.policy?.impact || "An exclusion may limit recovery.")}</p>
+<label>PLAYBOOK · ${esc(f.policy?.source || "Outside playbook")}</label><p>${esc(f.policy?.rule || "No matching rule")}</p>
+<label>ASSESSMENT · ${esc(f.analysisProvider || r.mode)}</label><b>${esc(f.why)}</b><p>${esc(f.impact || f.policy?.impact || "An exclusion may limit recovery.")}</p>
 <div class="info"><span class="risk">Risk ${tag(f.risk)}</span> Priority ${tag(f.priority)} Confidence ${tag(f.confidence)}<p><b>Confidence</b> · ${esc(f.basis)}</p><p><b>Negotiation</b> · ${esc(f.rationale)} ${esc(f.negotiate)}</p></div>
 ${f.escalate ? '<p class="reviewNote"><b>Human review required</b> · ' + esc(f.draftIssue || f.context || f.why) + "</p>" : esc(f.context)}
 ${f.resolution && edit ? "<p>" + esc(f.resolution) + "</p>" : ""}
-${edit ? `<h3>Proposed change</h3><div id="diff">${diff(f.quote, edit)}</div><label>Replacement text<textarea id="draft" rows="4">${esc(edit)}</textarea></label>` : ""}
+${edit ? `<h3>Proposed change</h3><label>${esc(f.editProvider || r.mode)} · deletions struck through, additions underlined</label><div id="diff">${diff(f.quote, edit)}</div><label>Replacement text<textarea id="draft" rows="4">${esc(edit)}</textarea></label>` : ""}
 <label>Reviewer comment · ${status(f)}<textarea id="comment" rows="2">${esc(d?.comment)}</textarea></label>
 ${edit ? button("Accept edit", "Accepted", "primary") + button("Reject", "Rejected") : ""}${button("Escalate to legal", "Escalated")}${button("Save notes & draft", "save")}
 </article></div>`;
 }
 function coverage(rules) {
-  return `<article><h2>Playbook coverage</h2>${rules.map((f) => button([f.title, f.policy.source, f.found ? f.ref : "Not located", f.evaluated ? "Evaluated" : "Unresolved", f.coverage || f.status, f.escalate ? "Human review required" : "", status(f)].filter(Boolean).join(" · ") + "\n" + f.policy.rule, "f" + r.findings.indexOf(f), "rule")).join("")}
+  return `<article><h2>Playbook coverage</h2><p>${rules.filter((f) => f.evaluated).length} of ${rules.length} rules evaluated. Select a rule to inspect the evidence.</p>${rules.map((f) => `<button class="rule" data-action="f${r.findings.indexOf(f)}"><span class="flex"><b>${esc(f.title)} · ${esc(f.ref)}</b>${tag(f.coverage || f.status)}</span><span>${esc(f.policy.rule)}</span><span class="rulemeta">${esc(f.policy.source)} · ${f.evaluated ? "Evaluated" : "Unresolved"} · ${status(f)}</span></button>`).join("")}
 <h3>Outside the playbook</h3>${r.findings
     .filter((f) => !f.policy)
     .map((f) => esc(f.title + " · " + f.why))
@@ -342,7 +372,24 @@ main.onclick = async (e) => {
       if (!res.ok) throw Error("Sample unavailable");
       return choose(new File([await res.blob()], "Northwind.txt"), true);
     }
-    if (k === "analyse") return await analyse();
+    if (k === "analyse") {
+      const began = Date.now();
+      const timer = setInterval(() => {
+        $("#notice").textContent =
+          "Analysis in progress · " +
+          Math.floor((Date.now() - began) / 1000) +
+          "s · " +
+          ($("#provider").value === "demo"
+            ? "Checking local rules"
+            : "Provider budget waits can take a minute.");
+      }, 1000);
+      try {
+        return await analyse();
+      } finally {
+        clearInterval(timer);
+        $("#notice").textContent = "";
+      }
+    }
     if (k === "clear") {
       if (confirm("Delete this browser’s saved review?")) {
         localStorage.removeItem("review");

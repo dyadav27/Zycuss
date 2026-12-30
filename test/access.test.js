@@ -36,7 +36,7 @@ test("HTTP invalid upload and missing key", async (t) => {
       body,
     });
   a.equal((await post("bad")).status, 422);
-  if (!process.env.GROQ_API_KEY)
+  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY)
     a.equal(
       (await post("Payment terms are net 15 days from receipt.")).status,
       401,

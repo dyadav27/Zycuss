@@ -69,6 +69,10 @@ def verify(stage,topic,item,row):
     minimum=int(re.search(r'\d+',policy['rule'])[0]) if topic in TIMING else None
     if stage=='redlines':
         if item['evidence'] not in q: return issue('Evidence outside the target.')
+        explanation=row.get('resolution','')
+        if (re.search(r'\b(?:GDPR|HIPAA|statutory|illegal|legally required|contract is approved)\b',explanation,re.I)
+                or set(re.findall(r'\d+',explanation))-set(re.findall(r'\d+',q+' '+row['edit']+' '+policy['rule']))):
+            return issue('Replacement reasoning includes unsupported assertions.')
         edit=row['edit'].strip()
         if q.endswith('.') and not edit.endswith(('.', '!', '?')):
             edit+='.'

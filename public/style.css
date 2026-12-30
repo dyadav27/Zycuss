@@ -341,3 +341,213 @@ details {
 #error {
   white-space: pre-line;
 }
+/* Review hierarchy and small-screen controls */
+:focus-visible,
+.drop:focus-within {
+  outline: 3px solid #167685;
+  outline-offset: 3px;
+}
+body {
+  background: #f5f7f9;
+  color: #172d46;
+  overflow-wrap: anywhere;
+}
+header {
+  padding: 14px max(3%, calc((100% - 1160px) / 2));
+}
+.brand b {
+  display: inline-block;
+  border-radius: 4px;
+  font:
+    700 15px/32px "Segoe UI",
+    sans-serif;
+  background: #ecf7f6;
+  text-align: center;
+  width: 32px;
+  padding: 0;
+  color: #086359;
+}
+article,
+aside,
+.drop {
+  border-radius: 7px;
+  box-shadow: none;
+}
+button,
+input,
+textarea,
+select {
+  border-radius: 5px;
+}
+main {
+  margin-top: 25px;
+}
+.intake {
+  margin: 3vh auto;
+}
+.intake article {
+  padding: 26px;
+}
+.intake .primary {
+  margin: 0;
+  min-width: 190px;
+}
+#privacy,
+details,
+.rulemeta {
+  font-size: 14px;
+  color: #425970;
+}
+#notice:not(:empty) {
+  position: fixed;
+  bottom: 1rem;
+  left: 5%;
+  right: 5%;
+  background: #12243f;
+  color: white;
+  text-align: center;
+  padding: 1rem;
+}
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+progress {
+  flex: 1;
+  accent-color: #006e60;
+  height: 10px;
+}
+.rulemeta,
+.rule > span:nth-child(2) {
+  display: block;
+  font-weight: 400;
+  margin-top: 5px;
+}
+.rule .flex {
+  font-size: 16px;
+}
+.row .High,
+.row .Low,
+.row .Medium,
+.row .Deviation {
+  background: transparent;
+  color: #253c56;
+  padding-left: 0;
+}
+.row .Deviation {
+  font-weight: 600;
+}
+.row:hover {
+  background: #eff6f6;
+}
+#diff,
+blockquote {
+  border-left: 3px solid #93abbc;
+}
+#diff {
+  border-left-color: #087568;
+}
+#draft {
+  min-height: 115px;
+}
+article > label {
+  margin-top: 12px;
+}
+[data-action="Escalated"] {
+  color: #804419;
+  border-color: #bd9468;
+}
+[role="alert"]:empty {
+  display: none;
+}
+@media (max-width: 850px) {
+  .layout,
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .queue .row {
+    min-width: 0;
+    display: flex;
+    gap: 9px;
+    flex-wrap: wrap;
+    padding: 14px;
+  }
+  .queue div.row {
+    display: none;
+  }
+  .row > span:first-child {
+    width: 100%;
+  }
+  .row small:nth-child(4)::before {
+    content: "Confidence ";
+  }
+  .row .decision {
+    font-size: 13px;
+    margin-left: auto;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .metrics article {
+    padding: 10px;
+  }
+  .metrics article:last-child {
+    grid-column: span 2;
+  }
+  .metrics strong {
+    font-size: 23px;
+  }
+  main {
+    margin: 18px auto;
+  }
+  .intake article {
+    padding: 16px;
+  }
+  .intake .primary {
+    width: 100%;
+  }
+  .brand {
+    font-size: 17px;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 12px 0;
+  }
+  nav button {
+    font-size: 13px;
+    padding: 10px 7px;
+  }
+  aside {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+  }
+  aside button {
+    min-width: 0;
+    padding: 9px;
+    font-size: 13px;
+  }
+  .progress {
+    gap: 8px;
+  }
+  .progress span {
+    width: 100%;
+  }
+  .flex > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .layout article > button {
+    width: 100%;
+    margin: 3px 0;
+  }
+}

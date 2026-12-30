@@ -1,12 +1,19 @@
-✔ public access fails closed (1.3948ms)
-✔ reject malformed and oversized uploads (0.3088ms)
-✔ six reviews per minute per peer (0.2996ms)
-✔ HTTP invalid upload and missing key (598.8855ms)
-✔ Mammoth still reads DOCX (16.7639ms)
-✔ weak and digital text detection (0.6024ms)
-✔ low-confidence evidence cannot be edited (2.5499ms)
+
+> zycuss@1.0.0 test
+> node --test
+
+✔ public access fails closed (1.895ms)
+✔ reject malformed and oversized uploads (0.3741ms)
+✔ six reviews per minute per peer (0.3022ms)
+✔ HTTP invalid upload and missing key (650.3019ms)
+✔ provider outage is visible and preserves conservative sample decisions (9.1727ms)
+✔ repeated source text cannot receive an automatic replacement (0.7956ms)
+✔ one correction for an invalid assessment cannot bypass a hold (1.3221ms)
+✔ Mammoth still reads DOCX (17.149ms)
+✔ weak and digital text detection (0.8178ms)
+✔ low-confidence evidence cannot be edited (3.568ms)
 ▶ synthetic PDFs with real Tesseract
-  ✔ disabled scans keep digital page and surface a warning (65.4686ms)
+  ✔ disabled scans keep digital page and surface a warning (62.3822ms)
 digital [
   [
     'Digital PDF',
@@ -16,8 +23,8 @@ digital [
       "upon 7 days' written notice."
   ]
 ]
-  ✔ auto fallback with isolated temporary directory (1203.2631ms)
-  ✔ digital (4.1956ms)
+  ✔ auto fallback with isolated temporary directory (1192.9614ms)
+  ✔ digital (4.0321ms)
 scan [
   [
     'Tesseract',
@@ -28,7 +35,7 @@ scan [
       'within 15 days of receipt.'
   ]
 ]
-  ✔ scan (710.969ms)
+  ✔ scan (720.6621ms)
 mixed [
   [
     'Digital PDF',
@@ -46,7 +53,7 @@ mixed [
       'within 15 days of receipt.'
   ]
 ]
-  ✔ mixed (728.2438ms)
+  ✔ mixed (768.884ms)
 rotated [
   [
     'Tesseract',
@@ -57,7 +64,7 @@ rotated [
       'within 15 days of receipt.'
   ]
 ]
-  ✔ rotated (1356.8571ms)
+  ✔ rotated (1286.8749ms)
 contrast [
   [
     'Tesseract',
@@ -68,7 +75,7 @@ contrast [
       'within 15 days of receipt.'
   ]
 ]
-  ✔ contrast (896.6306ms)
+  ✔ contrast (917.3202ms)
 table [
   [
     'Tesseract',
@@ -81,36 +88,48 @@ table [
       'Services\t500'
   ]
 ]
-  ✔ table (754.1745ms)
-✔ synthetic PDFs with real Tesseract (6302.9922ms)
-✔ confidence, coverage and escalation (5.5924ms)
-✔ Groq calls receive no prewritten verdict or edit and can recommend Net 45 (9.8288ms)
-✔ Northwind recall for all seven rules and damages (4.1764ms)
-✔ large source and unrelated sections stay out of extraction (3.2857ms)
-✔ HTTP differentiates application limit, provider 429 and concurrent review (137.6346ms)
-✔ 7 rules and 8 sections (6.106ms)
-✔ termination (1.237ms)
-✔ renewal (0.3503ms)
-✔ payment (0.2906ms)
-✔ data (0.3645ms)
-✔ indemnity (0.2938ms)
-✔ cap (0.363ms)
-✔ law (0.291ms)
-✔ damages (0.3715ms)
-✔ isolate agreement despite introductory title mention (0.7167ms)
-✔ invalid uploads (0.8615ms)
-✔ missing and compliant (0.5569ms)
-✔ model errors and incomplete responses (0.429ms)
-✔ second model stage vetoes ungrounded language (0.6609ms)
-ℹ tests 35
+  ✔ table (886.2519ms)
+✔ synthetic PDFs with real Tesseract (6375.8251ms)
+✔ confidence, coverage and escalation (5.5744ms)
+✔ Groq calls receive no prewritten verdict or edit and can recommend Net 45 (6.0336ms)
+✔ Northwind recall for all seven rules and damages (3.3047ms)
+✔ large source and unrelated sections stay out of extraction (3.6424ms)
+✔ HTTP differentiates application limit, provider 429 and concurrent review (118.6725ms)
+✔ 7 rules and 8 sections (5.2118ms)
+✔ termination (0.9667ms)
+✔ renewal (0.5691ms)
+✔ payment (0.464ms)
+✔ data (0.4785ms)
+✔ indemnity (0.4202ms)
+✔ cap (0.5171ms)
+✔ law (0.3946ms)
+✔ damages (0.488ms)
+✔ isolate agreement despite introductory title mention (1.1369ms)
+✔ invalid uploads (0.976ms)
+✔ missing and compliant (1.2849ms)
+✔ model errors and incomplete responses (0.8705ms)
+✔ second model stage vetoes ungrounded language (1.6184ms)
+ℹ tests 38
 ℹ suites 0
-ℹ pass 35
+ℹ pass 38
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 7007.7939
+ℹ duration_ms 7241.7205
 test_sample_all_topics (test_draft_transport.RedlineTransport.test_sample_all_topics) ... ok
+test_batch_retained (test_gemini.Gemini.test_batch_retained) ... ok
+test_gemini_quota (test_gemini.Gemini.test_gemini_quota) ... ok
+test_google_only (test_gemini.Gemini.test_google_only) ... ok
+test_invalid_draft (test_gemini.Gemini.test_invalid_draft) ... ok
+test_malformed (test_gemini.Gemini.test_malformed) ... ok
+test_missing_keys (test_gemini.Gemini.test_missing_keys) ... ok
+test_outage (test_gemini.Gemini.test_outage) ... ok
+test_primary (test_gemini.Gemini.test_primary) ... ok
+test_rate (test_gemini.Gemini.test_rate) ... ok
+test_retry (test_gemini.Gemini.test_retry) ... ok
+test_timeout (test_gemini.Gemini.test_timeout) ... ok
+test_valid_json (test_gemini.Gemini.test_valid_json) ... ok
 test_missing_executable (test_ocr.Safety.test_missing_executable) ... ok
 test_missing_paddle (test_ocr.Safety.test_missing_paddle) ... ok
 test_visible_fallback_no_files (test_ocr.Safety.test_visible_fallback_no_files) ... ok
@@ -141,6 +160,6 @@ test_uncertain (test_validation.Checks.test_uncertain) ... ok
 test_unsupported (test_validation.Checks.test_unsupported) ... ok
 
 ----------------------------------------------------------------------
-Ran 29 tests in 1.039s
+Ran 41 tests in 2.081s
 
 OK

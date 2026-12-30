@@ -91,7 +91,11 @@ function route(f) {
   const detail = f.draftIssue || f.context || f.why;
   f.basis = [
     f.modelConfidence
-      ? "Groq rated " + f.modelConfidence + ". " + f.modelBasis
+      ? (f.analysisProvider || "AI") +
+        " rated " +
+        f.modelConfidence +
+        ". " +
+        f.modelBasis
       : "",
     low
       ? detail
@@ -243,6 +247,16 @@ async function review(text, model, pages = []) {
       }
     }
   }
+  const targets = findings.filter(f => f.edit && f.quote).map(f => {
+    const start = text.indexOf(f.quote);
+    return { f, start, end: start + f.quote.length };
+  });
+  for (const target of targets) {
+    const { f, start, end } = target;
+    if (start !== text.lastIndexOf(f.quote) ||
+        targets.some(t => t !== target && start < t.end && t.start < end))
+      hold(f, "Repeated or overlapping target. Verify the source manually.");
+  }
   for (const f of findings) {
     if (!validate(text, f)) hold(f, "Evidence or draft validation failed.");
     route(f);
@@ -262,17 +276,11 @@ async function review(text, model, pages = []) {
   }
   return {
     mode: model?.trace
-      ? "GroqCloud · " +
-        [
-          ...new Set(
-            model.trace
-              .filter((t) => t.state === "Completed")
-              .map((t) => t.model),
-          ),
-        ].join(" + ")
+      ? modeLabel(model.trace)
       : model
         ? "OpenAI + policy checks"
         : "Deterministic demo",
+    localFallback: !!model?.trace?.some((t) => t.state === "Local fallback"),
     stages: model?.trace,
     pages,
     clauses,
@@ -281,6 +289,20 @@ async function review(text, model, pages = []) {
       (c) => !findings.some((f) => f.original.includes(c.text)),
     ),
   };
+}
+function modeLabel(trace) {
+  const used = new Set();
+  for (const t of trace) {
+    for (const request of t.requests || [])
+      if (request.success) used.add(request.provider + " · " + request.model);
+    if (t.state === "Local fallback") used.add("Deterministic fallback");
+  }
+  return (
+    [...used].join(" / ") ||
+    (trace.length
+      ? "AI results withheld"
+      : "No AI calls · insufficient evidence")
+  );
 }
 function hold(f, why) {
   Object.assign(f, {

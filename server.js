@@ -3,7 +3,9 @@ const http = require("node:http"),
 const { document } = require("./src/parser"),
   { review, ask } = require("./src/review");
 const groq = require("./src/groq");
-const ai = !!process.env.GROQ_API_KEY?.trim();
+const gemini = !!process.env.GEMINI_API_KEY?.trim();
+const groqAvailable = !!process.env.GROQ_API_KEY?.trim();
+const ai = groqAvailable || gemini;
 const errors = {
   key: [401, "Check the server's Groq API key."],
   oversize: [
@@ -39,6 +41,7 @@ const serve = http.createServer(async (req, res) => {
     "/style.css": ["public/style.css", "text/css"],
     "/sample.txt": ["data/sample.txt", "text/plain"],
   };
+  if (req.url === "/favicon.ico") return res.writeHead(204).end();
   if (Object.hasOwn(files, req.url)) {
     const [path, type] = files[req.url];
     return send(200, fs.readFileSync(path), type);
@@ -46,6 +49,8 @@ const serve = http.createServer(async (req, res) => {
   if (req.url === "/mode")
     return send(200, {
       ai,
+      gemini,
+      groqAvailable,
       ocr: ["none", "paddle", "auto", "tesseract"].includes(
         process.env.OCR_ENGINE,
       )
@@ -130,7 +135,7 @@ const serve = http.createServer(async (req, res) => {
         stages: session?.trace,
         error:
           message +
-          " No new review saved. Demo mode requires explicit selection.",
+          " No new review saved. Choose demo mode to continue locally.",
       });
     }
     send(422, { error: stage, stages: session?.trace });

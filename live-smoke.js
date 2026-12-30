@@ -26,6 +26,7 @@ const assert = require("node:assert/strict");
       }),
     );
     assert.ok(res.ok(), result.error);
+    assert.ok(!result.localFallback, "AI unavailable for at least one stage");
     await page.waitForSelector(".queue");
     assert.match(await page.innerText("#mode"), /GroqCloud/);
     console.log(
@@ -33,7 +34,7 @@ const assert = require("node:assert/strict");
       result.findings.map((f) => [
         f.id,
         f.status,
-        f.draftIssue || (f.edit ? "validated" : "withheld"),
+        f.draftIssue || (f.edit ? "validated" : f.blocked ? f.why : "withheld"),
       ]),
     );
     assert.deepEqual(

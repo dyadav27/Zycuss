@@ -40,10 +40,19 @@ function call(job) {
 }
 function session(invoke = call) {
   const trace = [];
+  const { assess } = require("./policy");
   async function stage(name, task, input, ids, fields, retry = false) {
     try {
-      const { rows, model, format, fallback, requests } = await invoke({
+      const {
+        rows,
+        model,
+        format,
+        fallback,
+        requests,
+        sources = {},
+      } = await invoke({
         stage: name,
+        allowFallback: true,
         task,
         input,
         ids,
@@ -55,7 +64,10 @@ function session(invoke = call) {
       ).length;
       trace.push({
         stage: name,
-        state: "Completed",
+        state: Object.values(sources).includes("Deterministic")
+          ? "Local fallback"
+          : "Completed",
+        sources,
         model,
         format,
         fallback,
@@ -63,6 +75,8 @@ function session(invoke = call) {
         requests,
         total: ids.length,
       });
+      for (const [id, row] of Object.entries(rows))
+        if (row) row.provider = sources[id] || "GroqCloud";
       return rows;
     } catch (e) {
       trace.push({
@@ -91,7 +105,7 @@ function session(invoke = call) {
       ids.map((k) => {
         const snippet = result[k]?.quote;
         const ref =
-          result[k]?.ref ||
+          (result[k]?.local ? shortlist.options[k][0] : result[k]?.ref) ||
           shortlist.clauses.find((c) => c.text === snippet)?.ref;
         const full = input.clauses.find((c) => c.ref === ref);
         return [
@@ -129,11 +143,11 @@ function session(invoke = call) {
           ? "Track B supplemental guidance describes a 12-month minimum. Reconcile with the supplied rule."
           : "",
     }));
-    const rows = await stage(
+    const analyse = (ids, retry = false) => stage(
       "analysis",
-      "Independently assess each topic against only its supplied policy. Null policy means no rule. Copy ref and return passage as the zero-based numeric string (0, 1, ...) of the decisive passage, never the text. Explain why, business impact, confidence basis and negotiation step concisely. Avoid extraneous numbers. For timing select the passage containing the actual period. human=yes means route to a reviewer. propose=yes means a concrete draft is possible for a confirmed Deviation, including when human review is required. Otherwise propose=no. Assess risk separately. Do not infer penalties from silence, invent a forum, or extend ownership rules to reuse or derivative rights. Distinguish uncertainty from explicit deviations. A conflict between authorities requires clarification.",
+      "Independently assess each topic against only its supplied policy. Null policy means no rule. Copy ref and return passage as the zero-based numeric string (0, 1, ...) of the decisive passage, never the text. Explain why, business impact, confidence basis and negotiation step concisely. Use numbers only from this topic's passages and rule. Compare invoice deadlines to the payment minimum, independently of late interest. For timing select the passage containing the actual period. human=yes means route to a reviewer. propose=yes means a concrete draft is possible for a confirmed Deviation, including when human review is required. Otherwise propose=no. Assess risk separately. Do not infer penalties from silence, invent a forum, or extend ownership rules to reuse or derivative rights. Distinguish uncertainty from explicit deviations. A conflict between authorities requires clarification.",
       input,
-      Object.keys(input),
+      ids,
       [
         "ref",
         "status",
@@ -147,9 +161,28 @@ function session(invoke = call) {
         "human",
         "propose",
       ],
+      retry,
     );
+    const rows = await analyse(Object.keys(input));
+    const invalid = Object.keys(input).filter(id =>
+      rows[id]?.issue && !["cap","law"].includes(id)
+    );
+    if (invalid.length) {
+      const corrections = await analyse(invalid, true);
+      for (const id of invalid)
+        if (corrections[id] && !corrections[id].local)
+          rows[id] = corrections[id];
+    }
     for (const f of active) {
       const v = rows[f.id];
+      f.analysisProvider = v?.provider;
+      if (v?.local) {
+        Object.assign(f, assess(f.id, f.original, f.policy), {
+          live: false,
+          editProvider: "Deterministic",
+        });
+        continue;
+      }
       if (!v || v.issue) {
         hold(f, v?.issue || "Assessment could not be verified.");
         continue;
@@ -215,6 +248,25 @@ function session(invoke = call) {
     }
     for (const f of confirmed) {
       const v = edits[f.id];
+      f.editProvider = v?.provider;
+      if (v?.local) {
+        const local = assess(f.id, f.original, f.policy);
+        if (
+          !pending.includes(f) &&
+          local.status === "Deviation" &&
+          local.edit &&
+          local.quote.includes(f.evidence)
+        ) {
+          Object.assign(f, {
+            quote: local.quote,
+            edit: local.edit,
+            live: false,
+          });
+        } else
+          f.draftIssue =
+            "AI unavailable or validation failed. Verify wording manually.";
+        continue;
+      }
       if (!v || v.issue) {
         f.draftIssue = v?.issue || "Replacement could not be verified.";
         continue;

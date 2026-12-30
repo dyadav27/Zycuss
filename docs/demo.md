@@ -15,7 +15,7 @@ The workbench links each proposed edit to a contract passage and a playbook rule
 
 The parser uses OCR only for weak PDF pages. It flags uncertain text and ranks candidate clauses locally.
 
-GroqCloud selects evidence, compares rules and drafts edits. Python verifies each result before a reviewer acts.
+The active provider selects evidence, compares rules and drafts edits. Python verifies each result before a reviewer acts.
 
 GPT-OSS-120B and its 20B backup share a local budget. A rate limit pauses the review without switching models.
 
@@ -39,13 +39,13 @@ Only accepted edits enter the working draft.
 
 ---
 
-# What the live test caught
+# What happens when AI fails?
 
-Five requests returned HTTP 200. A 59-second wait kept the review within its rolling budget.
+Groq runs first. Gemini can retry the affected batch without repeating successful work.
 
-All five drafts failed the reference or passage check. The workbench withheld them.
+If both services are unavailable, reviewers see which results came from deterministic rules.
 
-We bound each draft to its source reference and removed a redundant field. All five passed with mocked responses. Live confirmation remains open.
+Python checks references, evidence and scope. Unsafe edits stay out of the draft.
 
 ---
 

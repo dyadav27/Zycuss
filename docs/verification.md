@@ -1,4 +1,15 @@
-# Iteration 3 verification
+# Workbench verification
+
+## Current results
+
+- PASS. 38 Node tests with TEST_OCR=1 and 41 Python tests, including 12 mocked Gemini cases. See [full results](tests.txt).
+- PASS. Chrome verified the deterministic workflow, mixed PDF, reviewer history, accepted-only draft and JSON downloads. The final browser check recorded no console errors. Overview, review and history fit at 390, 1280 and 1440 pixels. A phone-sized TXT check timed out while the live review ran and passed on its own. The server accepts one review at a time.
+- PASS on the final live Northwind run. GroqCloud openai/gpt-oss-120b selected all eight references using strict JSON Schema. Payment, termination, renewal, data ownership and indemnity passed validation, with a targeted indemnity retry. Cap and law remained ambiguous and consequential damages remained a policy gap.
+- Two earlier live runs each produced four edits. Payment was withheld on the first and data ownership on the second. Passage indexing, bounded reassessment and ownership instructions were refined. Model output remains variable and the rolling budget can pause analysis.
+- NOT VERIFIED live. The local runtime had no GEMINI_API_KEY. Gemini fallback, quota and validation checks used mocks.
+- PASS. All six slides loaded at 1280 by 720 with both screenshots.
+
+## Historical Iteration 3 evidence
 
 ## Independent offline checks
 
@@ -25,7 +36,7 @@ The only Iteration 3 live Northwind review used GPT-OSS-120B and strict structur
 
 **The live end-to-end test failed the five-edit assertion.** Eight topic references were located, five deviations identified, two ambiguities escalated and one damages gap recorded. All edits were withheld at the reference or passage gate. The compact array schema had left both fields unrestricted. Raw contract responses were not logged, so the precise returned value is unknown.
 
-The correction binds each topic to its source reference in the strict draft schema, removes the redundant passage echo, and resolves the exact target on the server. The replacement is still free text subject to independent validation. The mocked SDK test passed all five edits including a valid Net 45 variation, rejected a wrong reference and withheld a below-minimum term. The correction has not been retested live. The live smoke script retains its five-edit assertion.
+The correction binds each topic to its source reference in the strict draft schema, removes the redundant passage echo, and resolves the exact target on the server. The replacement is still free text subject to independent validation. The mocked SDK test passed all five edits including a valid Net 45 variation, rejected a wrong reference and withheld a below-minimum term. The current live check is documented above. The live smoke script retains its five-edit assertion.
 
 ## Synthetic document fixtures
 
