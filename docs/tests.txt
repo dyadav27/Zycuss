@@ -1,31 +1,119 @@
-✔ public access fails closed (1.0787ms)
-✔ reject malformed and oversized uploads (0.2282ms)
-✔ six reviews per minute per peer (0.2213ms)
-✔ HTTP invalid upload and missing key (470.5133ms)
-✔ confidence, coverage and escalation (3.5432ms)
-✔ Groq calls receive no prewritten verdict or edit and can recommend Net 45 (1.8211ms)
-✔ 7 rules and 8 sections (5.4363ms)
-✔ termination (0.8035ms)
-✔ renewal (0.3147ms)
-✔ payment (0.2338ms)
-✔ data (0.2947ms)
-✔ indemnity (0.2513ms)
-✔ cap (0.2867ms)
-✔ law (0.2492ms)
-✔ damages (0.3972ms)
-✔ isolate agreement despite introductory title mention (0.8116ms)
-✔ invalid uploads (0.9368ms)
-✔ missing and compliant (0.4379ms)
-✔ model errors and incomplete responses (0.3154ms)
-✔ second model stage vetoes ungrounded language (0.547ms)
-ℹ tests 20
+✔ public access fails closed (1.3948ms)
+✔ reject malformed and oversized uploads (0.3088ms)
+✔ six reviews per minute per peer (0.2996ms)
+✔ HTTP invalid upload and missing key (598.8855ms)
+✔ Mammoth still reads DOCX (16.7639ms)
+✔ weak and digital text detection (0.6024ms)
+✔ low-confidence evidence cannot be edited (2.5499ms)
+▶ synthetic PDFs with real Tesseract
+  ✔ disabled scans keep digital page and surface a warning (65.4686ms)
+digital [
+  [
+    'Digital PDF',
+    undefined,
+    undefined,
+    '1. Termination. Either party may terminate for convenience\n' +
+      "upon 7 days' written notice."
+  ]
+]
+  ✔ auto fallback with isolated temporary directory (1203.2631ms)
+  ✔ digital (4.1956ms)
+scan [
+  [
+    'Tesseract',
+    96.42,
+    0,
+    '2. Fees and Payment\n' +
+      'Customer shall pay all invoiced amounts\n' +
+      'within 15 days of receipt.'
+  ]
+]
+  ✔ scan (710.969ms)
+mixed [
+  [
+    'Digital PDF',
+    undefined,
+    undefined,
+    '1. Termination. Either party may terminate for convenience\n' +
+      "upon 7 days' written notice."
+  ],
+  [
+    'Tesseract',
+    96.42,
+    0,
+    '2. Fees and Payment\n' +
+      'Customer shall pay all invoiced amounts\n' +
+      'within 15 days of receipt.'
+  ]
+]
+  ✔ mixed (728.2438ms)
+rotated [
+  [
+    'Tesseract',
+    96.19,
+    270,
+    '2. Fees and Payment\n' +
+      'Customer shall pay all invoiced amounts\n' +
+      'within 15 days of receipt.'
+  ]
+]
+  ✔ rotated (1356.8571ms)
+contrast [
+  [
+    'Tesseract',
+    96.35,
+    0,
+    '2. Fees and Payment\n' +
+      'Customer shall pay all invoiced amounts\n' +
+      'within 15 days of receipt.'
+  ]
+]
+  ✔ contrast (896.6306ms)
+table [
+  [
+    'Tesseract',
+    96.4,
+    0,
+    '2. Fees and Payment\n' +
+      'Customer shall pay all invoiced amounts\n' +
+      'within 15 days of receipt.\n' +
+      'Description\tAmount\n' +
+      'Services\t500'
+  ]
+]
+  ✔ table (754.1745ms)
+✔ synthetic PDFs with real Tesseract (6302.9922ms)
+✔ confidence, coverage and escalation (5.5924ms)
+✔ Groq calls receive no prewritten verdict or edit and can recommend Net 45 (9.8288ms)
+✔ Northwind recall for all seven rules and damages (4.1764ms)
+✔ large source and unrelated sections stay out of extraction (3.2857ms)
+✔ HTTP differentiates application limit, provider 429 and concurrent review (137.6346ms)
+✔ 7 rules and 8 sections (6.106ms)
+✔ termination (1.237ms)
+✔ renewal (0.3503ms)
+✔ payment (0.2906ms)
+✔ data (0.3645ms)
+✔ indemnity (0.2938ms)
+✔ cap (0.363ms)
+✔ law (0.291ms)
+✔ damages (0.3715ms)
+✔ isolate agreement despite introductory title mention (0.7167ms)
+✔ invalid uploads (0.8615ms)
+✔ missing and compliant (0.5569ms)
+✔ model errors and incomplete responses (0.429ms)
+✔ second model stage vetoes ungrounded language (0.6609ms)
+ℹ tests 35
 ℹ suites 0
-ℹ pass 20
+ℹ pass 35
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 683.373
+ℹ duration_ms 7007.7939
+test_sample_all_topics (test_draft_transport.RedlineTransport.test_sample_all_topics) ... ok
+test_missing_executable (test_ocr.Safety.test_missing_executable) ... ok
+test_missing_paddle (test_ocr.Safety.test_missing_paddle) ... ok
+test_visible_fallback_no_files (test_ocr.Safety.test_visible_fallback_no_files) ... ok
 test_bad_draft (test_provider.Provider.test_bad_draft) ... ok
 test_invalid (test_provider.Provider.test_invalid) ... ok
 test_json_mode (test_provider.Provider.test_json_mode) ... ok
@@ -34,6 +122,12 @@ test_rate (test_provider.Provider.test_rate) ... ok
 test_secondary (test_provider.Provider.test_secondary) ... ok
 test_status (test_provider.Provider.test_status) ... ok
 test_timeout (test_provider.Provider.test_timeout) ... ok
+test_batches (test_quota.Quota.test_batches) ... ok
+test_headers (test_quota.Quota.test_headers) ... ok
+test_oversize_never_sent (test_quota.Quota.test_oversize_never_sent) ... ok
+test_rate_no_model_switch (test_quota.Quota.test_rate_no_model_switch) ... ok
+test_usage (test_quota.Quota.test_usage) ... ok
+test_window (test_quota.Quota.test_window) ... ok
 test_bad_passage (test_validation.Checks.test_bad_passage) ... ok
 test_compliance (test_validation.Checks.test_compliance) ... ok
 test_deviation (test_validation.Checks.test_deviation) ... ok
@@ -47,6 +141,6 @@ test_uncertain (test_validation.Checks.test_uncertain) ... ok
 test_unsupported (test_validation.Checks.test_unsupported) ... ok
 
 ----------------------------------------------------------------------
-Ran 19 tests in 0.011s
+Ran 29 tests in 1.039s
 
 OK

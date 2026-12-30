@@ -141,15 +141,20 @@ function route(f) {
       : f.status;
   return f;
 }
-async function review(text, model) {
-  const clauses = sections(text),
+async function review(text, model, pages = []) {
+  const clauses = sections(text, pages),
     ids = Object.keys(topics);
   const names = Object.fromEntries(ids.map((id) => [id, topics[id][0]]));
   const extracted = model
     ? check(
         await model(
           "Locate each topic. Copy a short exact quote from a single section or return empty string if absent.",
-          { clauses, names },
+          {
+            clauses: clauses
+              .filter((c) => !c.pages.some((p) => p.uncertain))
+              .map(({ text, ref }) => ({ text, ref })),
+            names,
+          },
           ids,
           ["quote"],
         ),
@@ -192,6 +197,14 @@ async function review(text, model) {
         f,
         "Multiple matches or extraction disagreement. Verify the source.",
       );
+    f.pages = all.flatMap((c) => c.pages);
+    if (f.pages.some((p) => p.uncertain)) {
+      f.ocrHold = true;
+      hold(
+        f,
+        "Verify uncertain OCR evidence against the original page before making any changes.",
+      );
+    }
     findings.push(f);
   }
   if (model?.analyse) {
@@ -233,6 +246,19 @@ async function review(text, model) {
   for (const f of findings) {
     if (!validate(text, f)) hold(f, "Evidence or draft validation failed.");
     route(f);
+    if (f.ocrHold) {
+      f.evaluated = false;
+      f.edit = "";
+      f.confidence = "Low";
+      f.escalate = true;
+      f.basis =
+        "Low-confidence extraction. Check page " +
+        f.pages
+          .filter((p) => p.uncertain)
+          .map((p) => p.page)
+          .join(", ") +
+        " against the original.";
+    }
   }
   return {
     mode: model?.trace
@@ -248,6 +274,7 @@ async function review(text, model) {
         ? "OpenAI + policy checks"
         : "Deterministic demo",
     stages: model?.trace,
+    pages,
     clauses,
     findings,
     unmapped: clauses.filter(

@@ -11,11 +11,20 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(() => document.querySelector("#name").value);
     const [res] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith("/review"), {
-        timeout: 450000,
+        timeout: 1420000,
       }),
       page.click("[data-action=analyse]"),
     ]);
     const result = await res.json();
+    console.log(
+      JSON.stringify({
+        code: result.code,
+        retryAfter: result.retryAfter,
+        requests: result.stages
+          ?.flatMap((s) => s.requests || [])
+          .map(({ requestId, ...rest }) => rest),
+      }),
+    );
     assert.ok(res.ok(), result.error);
     await page.waitForSelector(".queue");
     assert.match(await page.innerText("#mode"), /GroqCloud/);

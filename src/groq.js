@@ -18,12 +18,16 @@ function call(job) {
     const proc = execFile(
       python,
       ["-X", "utf8", path.join(__dirname, "provider.py")],
-      { timeout: 105000, windowsHide: true },
+      { timeout: 300000, windowsHide: true },
       (err, stdout) => {
         try {
           if (err) throw Error(err.killed ? "timeout" : "worker");
           const data = JSON.parse(stdout);
-          if (data.error) throw Error(data.error);
+          if (data.error)
+            throw Object.assign(Error(data.error), {
+              requests: data.requests,
+              retryAfter: data.retryAfter,
+            });
           resolve(data);
         } catch (e) {
           reject(e);
@@ -36,14 +40,15 @@ function call(job) {
 }
 function session(invoke = call) {
   const trace = [];
-  async function stage(name, task, input, ids, fields) {
+  async function stage(name, task, input, ids, fields, retry = false) {
     try {
-      const { rows, model, format, fallback } = await invoke({
+      const { rows, model, format, fallback, requests } = await invoke({
         stage: name,
         task,
         input,
         ids,
         fields,
+        retry,
       });
       const passed = Object.values(rows).filter(
         (row) => row && !row.issue && (name !== "extraction" || row.quote),
@@ -55,6 +60,7 @@ function session(invoke = call) {
         format,
         fallback,
         passed,
+        requests,
         total: ids.length,
       });
       return rows;
@@ -62,22 +68,44 @@ function session(invoke = call) {
       trace.push({
         stage: name,
         state: "Failed",
-        model: configured(),
+        model: e.requests?.at(-1)?.model || configured(),
+        requests: e.requests,
         error: e.message,
       });
       throw e;
     }
   }
-  const extract = async (task, input, ids) =>
-    stage(
-      "extraction",
-      "Select the single section ref containing each named topic or empty string if absent. Use the same ref for topics sharing a clause. Termination means convenience only.",
-      input,
-      ids,
-      ["ref"],
+  const extract = async (task, input, ids) => {
+    const shortlist = require("./retrieval").candidates(input, ids);
+    const selected = ids.filter((k) => shortlist.options[k].length);
+    const result = selected.length
+      ? await stage(
+          "extraction",
+          "Select the single section ref containing each named topic or empty string if absent. Use the same ref for topics sharing a clause. Termination means convenience only.",
+          shortlist,
+          selected,
+          ["ref"],
+        )
+      : {};
+    return Object.fromEntries(
+      ids.map((k) => {
+        const snippet = result[k]?.quote;
+        const ref =
+          result[k]?.ref ||
+          shortlist.clauses.find((c) => c.text === snippet)?.ref;
+        const full = input.clauses.find((c) => c.ref === ref);
+        return [
+          k,
+          {
+            quote: full && shortlist.options[k].includes(ref) ? full.text : "",
+          },
+        ];
+      }),
     );
+  };
   extract.trace = trace;
   extract.analyse = async (findings, hold) => {
+    for (const f of findings) if (f.original.length > 2200) f.partial = true;
     const active = findings.filter((f) => f.original && !f.blocked);
     if (!active.length) return;
     const map = (list, fn) =>
@@ -85,7 +113,13 @@ function session(invoke = call) {
     const input = map(active, (f) => ({
       ref: f.ref,
       original: f.original,
-      passages: f.original
+      passages: (f.original.length > 2200
+        ? require("./retrieval").rank(
+            [{ ref: f.ref, text: f.original }],
+            f.id,
+          )[0]?.text || ""
+        : f.original
+      )
         .split(/(?<=\.)\s+|(?=, and Vendor may use)/)
         .filter((s) => s.length >= 4),
       topic: f.title,
@@ -97,7 +131,7 @@ function session(invoke = call) {
     }));
     const rows = await stage(
       "analysis",
-      "Independently assess each topic against only its supplied policy. Null policy means no rule. Copy ref and return passage as the zero-based string index of the decisive sentence in passages. Explain why, business impact, confidence basis and negotiation step concisely. Avoid extraneous numbers. For timing select the passage containing the actual period. human=yes means route to a reviewer. propose=yes means a concrete draft is possible for a confirmed Deviation, including when human review is required. Otherwise propose=no. Assess risk separately. Do not infer penalties from silence, invent a forum, or extend ownership rules to reuse or derivative rights. Distinguish uncertainty from explicit deviations. A conflict between authorities requires clarification.",
+      "Independently assess each topic against only its supplied policy. Null policy means no rule. Copy ref and return passage as the zero-based numeric string (0, 1, ...) of the decisive passage, never the text. Explain why, business impact, confidence basis and negotiation step concisely. Avoid extraneous numbers. For timing select the passage containing the actual period. human=yes means route to a reviewer. propose=yes means a concrete draft is possible for a confirmed Deviation, including when human review is required. Otherwise propose=no. Assess risk separately. Do not infer penalties from silence, invent a forum, or extend ownership rules to reuse or derivative rights. Distinguish uncertainty from explicit deviations. A conflict between authorities requires clarification.",
       input,
       Object.keys(input),
       [
@@ -138,7 +172,10 @@ function session(invoke = call) {
     }
     const confirmed = active.filter(
       (f) =>
-        f.status === "Deviation" && f.propose && f.modelConfidence !== "Low",
+        !f.partial &&
+        f.status === "Deviation" &&
+        f.propose &&
+        f.modelConfidence !== "Low",
     );
     if (!confirmed.length) return;
     const draft = (list, retry = false) =>
@@ -147,7 +184,7 @@ function session(invoke = call) {
         (retry
           ? "The previous edit failed scope validation. Use minimal changes. For data begin with All data processed and state whose property it remains. For indemnity use the original sentence with reciprocal party names. For renewal use a separate cancellation sentence with no qualifiers. "
           : "") +
-          "Write a specific replacement edit and a short explanation. Copy ref and return passage as the literal target. Edit the text in target. For payment, termination or renewal copy that sentence changing only the relevant number to the policy minimum. If renewal cancellation protection is absent append one short sentence expressly allowing cancellation without penalty. Use active voice for the cancellation right, identify either party and cancel the renewal, end the safeguard with the words without penalty. Preserve final sentence periods and ASCII punctuation. For data write one standalone sentence addressing ownership of all data processed under this Agreement by Zycus or its customer where applicable. Omit insights, derivative works and reuse because the application preserves their original wording separately. For indemnity write exactly ONE sentence starting with Each party. Preserve defend, hold harmless, claims, damages, liabilities, expenses and limit scope to the indemnifying party’s use of the services. Keep wording close to source. No additional sentences, obligations, conditions, review notes or commentary to the edit.",
+          "Write a specific replacement edit and a short explanation. Copy ref exactly. Edit the text in target. For payment, termination or renewal copy that sentence changing only the relevant number to the policy minimum. If renewal cancellation protection is absent append one short sentence expressly allowing cancellation without penalty. Use active voice for the cancellation right, identify either party and cancel the renewal, end the safeguard with the words without penalty. Preserve final sentence periods and ASCII punctuation. For data write one standalone sentence addressing ownership of all data processed under this Agreement by Zycus or its customer where applicable. Omit insights, derivative works and reuse because the application preserves their original wording separately. For indemnity write exactly ONE sentence starting with Each party. Preserve defend, hold harmless, claims, damages, liabilities, expenses and limit scope to the indemnifying party’s use of the services. Keep wording close to source. No additional sentences, obligations, conditions, review notes or commentary to the edit.",
         map(list, (f) => {
           const target =
             f.id === "indemnity"
@@ -161,14 +198,16 @@ function session(invoke = call) {
           };
         }),
         list.map((f) => f.id),
-        ["ref", "passage", "edit", "resolution"],
+        ["ref", "edit", "resolution"],
+        retry,
       );
     const edits = await draft(confirmed);
     const pending = confirmed.filter((f) => !edits[f.id] || edits[f.id].issue);
     if (pending.length) {
       try {
         Object.assign(edits, await draft(pending, true));
-      } catch {
+      } catch (e) {
+        if (["rate", "budget"].includes(e.message)) throw e;
         for (const f of pending)
           edits[f.id] = { issue: "Draft retry failed. Review manually." };
       }
@@ -190,4 +229,4 @@ function session(invoke = call) {
   };
   return extract;
 }
-module.exports = { call, configured, session };
+module.exports = { call, configured, session, python };

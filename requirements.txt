@@ -1,1 +1,2 @@
 groq==1.7.0
+# Optional scan support is separate. See requirements-ocr.txt and requirements-paddle.txt.

@@ -13,11 +13,11 @@ The workbench links each proposed edit to a contract passage and a playbook rule
 
 # How a clause becomes a suggestion
 
-The parser splits the agreement into sections. GroqCloud selects evidence and the application retrieves the relevant rules.
+The parser uses OCR only for weak PDF pages. It flags uncertain text and ranks candidate clauses locally.
 
-GPT-OSS-120B assesses each clause and drafts changes. GPT-OSS-20B can take over after a rate limit.
+GroqCloud selects evidence, compares rules and drafts edits. Python verifies each result before a reviewer acts.
 
-Python verifies evidence and wording. The workbench explains confidence and routes open questions to reviewers.
+GPT-OSS-120B and its 20B backup share a local budget. A rate limit pauses the review without switching models.
 
 ---
 
@@ -39,13 +39,13 @@ Only accepted edits enter the working draft.
 
 ---
 
-# Why the first live drafts failed
+# What the live test caught
 
-A validator rejected valid changes when the model used a different hyphen. Another proposal added “no extra conditions” to the renewal right.
+Five requests returned HTTP 200. A 59-second wait kept the review within its rolling budget.
 
-We normalised punctuation and kept the scope check. The extra condition still fails.
+All five drafts failed the reference or passage check. The workbench withheld them.
 
-In the live browser test, four drafts passed immediately. One targeted retry produced the fifth.
+We bound each draft to its source reference and removed a redundant field. All five passed with mocked responses. Live confirmation remains open.
 
 ---
 

@@ -27,11 +27,11 @@ const { chromium } = require("playwright-core"),
     await click("f2");
     await click("Escalated");
     await click("f3");
-    await p.fill("#comment","Confirm jurisdiction");
+    await p.fill("#comment", "Confirm jurisdiction");
     await click("save");
     await click("3");
-    assert.match(await p.innerText("main"),/Confirm jurisdiction/);
-    assert.match(await p.innerText("main"),/Policy interpretation conflict/);
+    assert.match(await p.innerText("main"), /Confirm jurisdiction/);
+    assert.match(await p.innerText("main"), /Policy interpretation conflict/);
     await p.reload();
     const [download] = await Promise.all([
       p.waitForEvent("download"),
@@ -51,6 +51,34 @@ const { chromium } = require("playwright-core"),
     ]);
     const text = require("fs").readFileSync(await draft.path(), "utf8");
     assert.ok(text.includes("35 days") && text.includes("10 days"));
+    if (process.env.TEST_OCR === "1") {
+      const { python } = require("./src/groq");
+      const samples = JSON.parse(
+        require("node:child_process").execFileSync(
+          python,
+          ["test/fixtures.py"],
+          { maxBuffer: 5000000 },
+        ),
+      );
+      await click("0");
+      await p.selectOption("#provider", "demo");
+      await p.setInputFiles("input[type=file]", {
+        name: "mixed.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from(samples.mixed, "base64"),
+      });
+      await p.fill("#vendor", "Synthetic vendor");
+      await click("analyse");
+      await p.waitForSelector(".queue", { timeout: 100000 });
+      await p.click("details summary");
+      const details = await p.innerText("details");
+      assert.match(details, /1 digital · 1 OCR/);
+      assert.match(details, /Tesseract|PaddleOCR/);
+      await click("f4");
+      assert.match(await p.innerText("article"), /p. 2 (Tesseract|PaddleOCR)/);
+      assert.match(await p.innerText("blockquote"), /15 days/);
+      console.log("Mixed PDF browser check passed");
+    }
     console.log("Chrome workflow passed");
   } finally {
     await b.close();
