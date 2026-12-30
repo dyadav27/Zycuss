@@ -182,6 +182,11 @@ async function review(text, model, pages = []) {
       risk,
       policy,
       original,
+      sourceMatches: all.map((c) => ({
+        ref: c.ref,
+        text: c.text,
+        pages: c.pages.map((p) => p.page),
+      })),
       ref: all.map((c) => c.ref).join(", ") || "—",
       ...(model?.analyse
         ? {
@@ -305,6 +310,9 @@ function modeLabel(trace) {
   );
 }
 function hold(f, why) {
+  // Keep the model's exact source quote for reviewer visibility, but never
+  // restore an edit after a safety hold.
+  if (!f.sourceQuote && f.quote) f.sourceQuote = f.quote;
   Object.assign(f, {
     blocked: true,
     status: "Ambiguous",
