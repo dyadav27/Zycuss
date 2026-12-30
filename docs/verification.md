@@ -56,3 +56,8 @@ The correction binds each topic to its source reference in the strict draft sche
 Tesseract 5.4.0.20240606 ran on Windows with English data. PaddleOCR dependencies resolved in a dry run only. Fixtures cover a narrow range of clean synthetic pages. They do not establish accuracy on real-world scans, multi-column tables or handwriting. The application creates no temporary page image files. Isolated temporary directories remained empty on success and failure.
 
 See [Windows OCR setup](extraction.md), [architecture and budgets](../README.md#architecture) and the [six slides](demo.html).
+
+
+## Post-submission manual confirmation — 30 December 2026
+
+The user confirmed that the deployed application now handles the liability-cap correction as expected: the supplied 12-month ceiling is applied, and an above-ceiling period can be corrected without changing unrelated clause wording. The governing-law finding remains escalated for counsel review. This is a user-reported manual live check; it is not a new automated test run or a fresh live-provider smoke test.
