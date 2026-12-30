@@ -13,6 +13,7 @@ const errors = {
   worker: [503, "Check the Python environment and Groq SDK."],
   unavailable: [503, "Groq unavailable. Retry later."],
 };
+const gate = require("./src/access").access();
 let busy = false;
 const serve = http.createServer(async (req, res) => {
   res.setHeader(
@@ -37,15 +38,26 @@ const serve = http.createServer(async (req, res) => {
   if (req.url === "/mode")
     return send(200, {
       ai,
+      access: gate.required,
       model: groq.configured(),
       openai: !!process.env.OPENAI_API_KEY,
     });
-  if (
-    req.method !== "POST" ||
-    req.url !== "/review" ||
-    !req.headers["x-document"]
-  )
-    return send(404, {});
+  if (req.method !== "POST" || req.url !== "/review") return send(404, {});
+  const denied = gate.check(req);
+  if (denied) {
+    if (denied === 429) res.setHeader("Retry-After", "60");
+    return send(denied, {
+      error: {
+        400: "Invalid upload name.",
+        401: "Enter a valid demo access code.",
+        403: "Invalid origin.",
+        413: "Upload exceeds 3 MB.",
+        429: "Review limit reached. Wait one minute.",
+        503: "Public access requires server configuration.",
+      }[denied],
+    });
+  }
+  let session;
   if (busy)
     return send(429, { error: "Another analysis is running. Retry shortly." });
   busy = true;
@@ -55,7 +67,8 @@ const serve = http.createServer(async (req, res) => {
     let size = 0,
       chunks = [];
     for await (const chunk of req) {
-      if ((size += chunk.length) > 3000000) throw Error();
+      if ((size += chunk.length) > 3000000)
+        return send(413, { error: "Upload exceeds 3 MB." });
       chunks.push(chunk);
     }
     const text = await parse(
@@ -73,24 +86,36 @@ const serve = http.createServer(async (req, res) => {
       return send(400, { error: "Select an available analysis mode." });
     const result = await review(
       text,
-      mode === "groq" ? groq.session() : mode === "openai" ? ask : null,
+      mode === "groq"
+        ? (session = groq.session())
+        : mode === "openai"
+          ? ask
+          : null,
     );
     send(200, { ...result, text });
   } catch (e) {
     if (Object.hasOwn(errors, e.message)) {
       const [code, message] = errors[e.message];
       return send(code, {
+        stages: session?.trace,
         error:
           message +
           " No new review saved. Demo mode requires explicit selection.",
       });
     }
-    send(422, { error: stage });
+    send(422, { error: stage, stages: session?.trace });
   } finally {
     busy = false;
   }
 });
-serve.listen(
-  process.env.PORT || 4317,
-  process.env.RENDER ? "0.0.0.0" : "127.0.0.1",
-);
+serve.requestTimeout = 20000;
+serve.headersTimeout = 10000;
+serve.setTimeout(450000);
+serve.maxConnections = 40;
+if (require.main === module)
+  serve.listen(
+    process.env.PORT || 4317,
+    process.env.RENDER ? "0.0.0.0" : "127.0.0.1",
+  );
+
+module.exports = serve;

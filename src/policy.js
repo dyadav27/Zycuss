@@ -68,6 +68,20 @@ function assess(id, s, policy) {
         : s.match(
             /Customer shall indemnify[^.]*\.\s*Vendor shall have no indemnification obligations[^.]*\./i,
           );
+    if (
+      match &&
+      id === "data" &&
+      match[0].includes(", and Vendor may use") &&
+      /insights, and derivative works/i.test(match[0])
+    )
+      return result(
+        "Deviation",
+        "Vendor takes title to data. Preserve existing treatment of derivative works and reuse for separate review.",
+        match[0].split(", and Vendor may use")[0],
+        drafts.data.slice(0, -1) +
+          ", while insights and derivative works generated through Vendor's platform in connection with the services remain owned by Vendor",
+        true,
+      );
     if (match)
       return result(
         "Deviation",

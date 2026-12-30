@@ -7,9 +7,12 @@ async function parse(name, b) {
   if (/\.txt$/i.test(name))
     s = new TextDecoder("utf8", { fatal: true }).decode(b);
   else if (/\.docx$/i.test(name)) {
+    if (b.readUInt32LE(0) !== 0x04034b50) throw Error("Invalid Word file");
     const result = await mammoth.extractRawText({ buffer: b });
     s = result.value;
   } else if (/\.pdf$/i.test(name)) {
+    if (!b.subarray(0, 5).equals(Buffer.from("%PDF-")))
+      throw Error("Invalid PDF");
     const p = new PDFParse({ data: b });
     try {
       s = (await p.getText({ pageJoiner: "\n" })).text;

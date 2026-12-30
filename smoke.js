@@ -26,6 +26,12 @@ const { chromium } = require("playwright-core"),
     await click("Rejected");
     await click("f2");
     await click("Escalated");
+    await click("f3");
+    await p.fill("#comment","Confirm jurisdiction");
+    await click("save");
+    await click("3");
+    assert.match(await p.innerText("main"),/Confirm jurisdiction/);
+    assert.match(await p.innerText("main"),/Policy interpretation conflict/);
     await p.reload();
     const [download] = await Promise.all([
       p.waitForEvent("download"),
@@ -34,7 +40,7 @@ const { chromium } = require("playwright-core"),
     const report = JSON.parse(
       require("fs").readFileSync(await download.path()),
     );
-    assert.equal(report.history.length, 3);
+    assert.equal(report.history.length, 4);
     assert.equal(
       report.decisions.termination.comment,
       "Confirmed notice period",

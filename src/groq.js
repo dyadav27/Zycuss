@@ -34,25 +34,39 @@ function call(job) {
     proc.stdin.end(JSON.stringify(job));
   });
 }
-function session() {
+function session(invoke = call) {
   const trace = [];
-  async function stage(name, task, input, ids, fields, expected = {}) {
-    const { rows, model, format, fallback } = await call({
-      stage: name,
-      task,
-      input,
-      ids,
-      fields,
-      expected,
-    });
-    trace.push({
-      stage: name,
-      model,
-      format,
-      fallback,
-      validated: Object.values(rows).filter(Boolean).length,
-    });
-    return rows;
+  async function stage(name, task, input, ids, fields) {
+    try {
+      const { rows, model, format, fallback } = await invoke({
+        stage: name,
+        task,
+        input,
+        ids,
+        fields,
+      });
+      const passed = Object.values(rows).filter(
+        (row) => row && !row.issue && (name !== "extraction" || row.quote),
+      ).length;
+      trace.push({
+        stage: name,
+        state: "Completed",
+        model,
+        format,
+        fallback,
+        passed,
+        total: ids.length,
+      });
+      return rows;
+    } catch (e) {
+      trace.push({
+        stage: name,
+        state: "Failed",
+        model: configured(),
+        error: e.message,
+      });
+      throw e;
+    }
   }
   const extract = async (task, input, ids) =>
     stage(
@@ -64,64 +78,114 @@ function session() {
     );
   extract.trace = trace;
   extract.analyse = async (findings, hold) => {
-    const candidates = findings.filter((f) => f.policy && f.original);
-    if (!candidates.length) return;
-    const map = (fs, fn) => Object.fromEntries(fs.map((f) => [f.id, fn(f)]));
-    const expected = map(candidates, (f) => ({
-      status: f.status,
-      quote: f.quote,
-      edit: f.edit,
+    const active = findings.filter((f) => f.original && !f.blocked);
+    if (!active.length) return;
+    const map = (list, fn) =>
+      Object.fromEntries(list.map((f) => [f.id, fn(f)]));
+    const input = map(active, (f) => ({
+      ref: f.ref,
+      original: f.original,
+      passages: f.original
+        .split(/(?<=\.)\s+|(?=, and Vendor may use)/)
+        .filter((s) => s.length >= 4),
+      topic: f.title,
+      policy: f.policy,
+      context:
+        f.id === "cap"
+          ? "Track B supplemental guidance describes a 12-month minimum. Reconcile with the supplied rule."
+          : "",
     }));
-    const verdict = await stage(
+    const rows = await stage(
       "analysis",
-      "Compare each original only to its supplied rule. Return status Deviation, Compliant or Ambiguous, an exact contiguous quote of 5 to 10 words copied from evidence (no ellipses, no changes, no paraphrase), and confidence High, Medium or Low based on evidence specificity. Conflicting cap direction and unnamed venue require Ambiguous and Low. A short renewal period alone is a Deviation, even if penalty terms are unknown. Do not infer a penalty.",
-      map(candidates, (f) => ({
-        original: f.original,
-        evidence: f.quote || f.original,
-        rule: f.policy.rule,
-        context:
-          f.id === "cap"
-            ? "Policy conflict: separate guidance describes a floor."
-            : "",
-      })),
-      Object.keys(expected),
-      ["status", "quote", "confidence"],
-      expected,
+      "Independently assess each topic against only its supplied policy. Null policy means no rule. Copy ref and return passage as the zero-based string index of the decisive sentence in passages. Explain why, business impact, confidence basis and negotiation step concisely. Avoid extraneous numbers. For timing select the passage containing the actual period. human=yes means route to a reviewer. propose=yes means a concrete draft is possible for a confirmed Deviation, including when human review is required. Otherwise propose=no. Assess risk separately. Do not infer penalties from silence, invent a forum, or extend ownership rules to reuse or derivative rights. Distinguish uncertainty from explicit deviations. A conflict between authorities requires clarification.",
+      input,
+      Object.keys(input),
+      [
+        "ref",
+        "status",
+        "passage",
+        "why",
+        "impact",
+        "confidence",
+        "basis",
+        "risk",
+        "negotiate",
+        "human",
+        "propose",
+      ],
     );
-    for (const f of candidates) {
-      const v = verdict[f.id];
-      if (f.status === "Ambiguous") continue;
-      if (!v || v.confidence === "Low")
-        hold(
-          f,
-          "Groq could not corroborate the finding with sufficient source evidence. Verify manually.",
-        );
-      else {
-        f.modelEvidence = v.quote;
-        if (v.confidence === "Medium") f.partial = true;
+    for (const f of active) {
+      const v = rows[f.id];
+      if (!v || v.issue) {
+        hold(f, v?.issue || "Assessment could not be verified.");
+        continue;
       }
+      Object.assign(f, {
+        status: v.status,
+        why: v.why,
+        quote: v.quote,
+        evidence: v.quote,
+        impact: v.impact,
+        modelConfidence: v.confidence,
+        modelBasis: v.basis,
+        risk: v.risk,
+        negotiate: v.negotiate,
+        needsHuman: v.human === "yes",
+        propose: v.propose === "yes",
+        evaluated: true,
+        context: v.context || "",
+      });
     }
-    const confirmed = candidates.filter((f) => f.status === "Deviation");
-    if (!confirmed.length) return;
-    const edits = await stage(
-      "redlines",
-      "Draft complete replacement text for each quote under the supplied rule. Preserve punctuation and all unrelated words exactly. For timing change only the offending number to the minimum. For renewal if cancellation is unclear append exactly: Either party may cancel the renewal without penalty. For data and indemnity select the exact approved wording supplied if supported, otherwise return empty. For data use the rule after the colon as a sentence, replace the agreement with this Agreement, capitalise All, remove parentheses and use a comma before where applicable. For indemnity start Each party shall, change Vendor to the other party, use claims instead of any and all claims, attribute use to the indemnifying party's use of the services and remove the second sentence. No commentary.",
-      map(confirmed, (f) => ({
-        quote: f.quote,
-        rule: f.policy.rule,
-        approved: ["data", "indemnity"].includes(f.id) ? f.edit : undefined,
-      })),
-      confirmed.map((f) => f.id),
-      ["edit"],
-      expected,
+    const confirmed = active.filter(
+      (f) =>
+        f.status === "Deviation" && f.propose && f.modelConfidence !== "Low",
     );
+    if (!confirmed.length) return;
+    const draft = (list, retry = false) =>
+      stage(
+        "redlines",
+        (retry
+          ? "The previous edit failed scope validation. Use minimal changes. For data begin with All data processed and state whose property it remains. For indemnity use the original sentence with reciprocal party names. For renewal use a separate cancellation sentence with no qualifiers. "
+          : "") +
+          "Write a specific replacement edit and a short explanation. Copy ref and return passage as the literal target. Edit the text in target. For payment, termination or renewal copy that sentence changing only the relevant number to the policy minimum. If renewal cancellation protection is absent append one short sentence expressly allowing cancellation without penalty. Use active voice for the cancellation right, identify either party and cancel the renewal, end the safeguard with the words without penalty. Preserve final sentence periods and ASCII punctuation. For data write one standalone sentence addressing ownership of all data processed under this Agreement by Zycus or its customer where applicable. Omit insights, derivative works and reuse because the application preserves their original wording separately. For indemnity write exactly ONE sentence starting with Each party. Preserve defend, hold harmless, claims, damages, liabilities, expenses and limit scope to the indemnifying party’s use of the services. Keep wording close to source. No additional sentences, obligations, conditions, review notes or commentary to the edit.",
+        map(list, (f) => {
+          const target =
+            f.id === "indemnity"
+              ? f.original.slice(f.original.search(/Customer shall indemnify/i))
+              : f.evidence;
+          return {
+            ...input[f.id],
+            evidence: f.evidence,
+            reason: f.why,
+            target,
+          };
+        }),
+        list.map((f) => f.id),
+        ["ref", "passage", "edit", "resolution"],
+      );
+    const edits = await draft(confirmed);
+    const pending = confirmed.filter((f) => !edits[f.id] || edits[f.id].issue);
+    if (pending.length) {
+      try {
+        Object.assign(edits, await draft(pending, true));
+      } catch {
+        for (const f of pending)
+          edits[f.id] = { issue: "Draft retry failed. Review manually." };
+      }
+      trace.at(-1).retry = true;
+    }
     for (const f of confirmed) {
-      if (!edits[f.id])
-        hold(
-          f,
-          "Generated wording failed the approved language check. Review the clause manually.",
-        );
-      else f.edit = edits[f.id].edit;
+      const v = edits[f.id];
+      if (!v || v.issue) {
+        f.draftIssue = v?.issue || "Replacement could not be verified.";
+        continue;
+      }
+      Object.assign(f, {
+        quote: v.quote,
+        edit: v.edit,
+        resolution: v.resolution,
+        verified: true,
+      });
     }
   };
   return extract;

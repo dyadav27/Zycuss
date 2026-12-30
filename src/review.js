@@ -8,6 +8,15 @@ function validate(text, f) {
     (f.quote && !f.original.includes(f.quote))
   )
     return false;
+  if (f.live)
+    return (
+      !f.edit ||
+      (f.verified &&
+        f.status === "Deviation" &&
+        !!f.quote &&
+        f.edit !== f.quote &&
+        f.quote.includes(f.evidence))
+    );
   if (f.status === "Deviation") {
     if (
       !f.quote ||
@@ -25,33 +34,111 @@ function validate(text, f) {
   return true;
 }
 function route(f) {
-  const low = ["Missing", "Ambiguous", "Policy gap"].includes(f.status);
-  f.confidence = low ? "Low" : f.partial ? "Medium" : "High";
-  f.basis = low
-    ? "Missing context, conflicting evidence or no applicable rule."
-    : f.partial
-      ? "Matched text and rule. Scope or additional rights require interpretation."
-      : "Unique text match and explicit rule verified.";
-  f.escalate =
+  f.found = !!f.original;
+  f.evaluated = !!(f.policy && f.found && (f.live ? f.evaluated : !f.blocked));
+  if (f.found && f.id === "cap") {
+    const n = f.original.match(/(\d+)\)?\s+months?/i)?.[1];
+    const max = Number(f.policy.rule.match(/\d+/)[0]);
+    hold(
+      f,
+      (n
+        ? n +
+          " months is " +
+          (Number(n) <= max ? "within" : "above") +
+          " the " +
+          max +
+          "-month ceiling. "
+        : "") +
+        "Track B guidance treats the ceiling as a floor. Clarify the intended policy before changing the cap.",
+    );
+    f.conflict = true;
+  }
+  if (f.found && f.id === "law" && /headquarters/i.test(f.original))
+    hold(
+      f,
+      "Vendor headquarters sets the forum. Confirm the actual jurisdiction and neutrality with counsel.",
+    );
+  if (f.id === "damages" && /consequential damages/i.test(f.original)) {
+    f.status = "Policy gap";
+    f.edit = "";
+    f.risk = "High";
+    f.why =
+      "The exclusion may limit recovery. No rule in the playbook covers consequential damages. Ask counsel to assess the allocation.";
+  }
+  if (f.id === "data" && f.status === "Deviation")
+    f.context =
+      "The ownership rule covers processed data. Review derivative works, insights and vendor reuse separately.";
+  if (
+    f.id === "renewal" &&
+    f.found &&
+    !/without penalty|penalty-free/i.test(f.original)
+  )
+    f.context =
+      "Penalty-free cancellation is unconfirmed. A safeguard would clarify this right. No penalty is inferred.";
+  if (f.id === "cap" || f.id === "law") f.risk = "High";
+  const low =
+    ["Missing", "Ambiguous", "Policy gap", "Insufficient evidence"].includes(
+      f.status,
+    ) ||
+    f.modelConfidence === "Low" ||
+    !!f.draftIssue;
+  const partial =
+    f.partial ||
+    f.context ||
+    ["data", "indemnity"].includes(f.id) ||
+    f.modelConfidence === "Medium";
+  f.confidence = low ? "Low" : partial ? "Medium" : "High";
+  const detail = f.draftIssue || f.context || f.why;
+  f.basis = [
+    f.modelConfidence
+      ? "Groq rated " + f.modelConfidence + ". " + f.modelBasis
+      : "",
+    low
+      ? detail
+      : "Verified " +
+        f.ref +
+        " against " +
+        f.policy.source +
+        ". " +
+        (partial
+          ? f.context || "The obligation scope needs interpretation."
+          : f.why),
+    f.verified ? "The replacement passed scope checks." : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  f.escalate = !!(
     low ||
+    f.needsHuman ||
     (f.status === "Deviation" &&
-      ["payment", "data", "indemnity"].includes(f.id));
+      (!f.edit || ["payment", "data", "indemnity"].includes(f.id)))
+  );
   f.priority =
-    f.status === "Compliant" || !f.policy
-      ? "Informational"
-      : f.status === "Missing"
-        ? "Moderate"
-        : f.risk === "High"
+    f.status === "Missing"
+      ? "Moderate"
+      : f.status === "Compliant" && !f.escalate
+        ? "Informational"
+        : f.risk === "High" && (f.escalate || f.status === "Deviation")
           ? "Critical"
-          : "Important";
-  f.rationale = {
-    Critical: "Material rights or exposure require counsel.",
-    Important: f.escalate
-      ? "Short payment terms require escalation."
-      : "Negotiate the timing before signature.",
-    Moderate: "Check for omissions before negotiating.",
-    Informational: "No confirmed rule breach.",
-  }[f.priority];
+          : f.status === "Deviation" || f.risk === "High"
+            ? "Important"
+            : "Moderate";
+  f.rationale =
+    f.status === "Missing"
+      ? "Check for alternate wording."
+      : f.priority === "Informational"
+        ? "No evidenced breach."
+        : f.id === "payment" && f.status === "Deviation"
+          ? "Short payment terms require escalation under the playbook."
+          : (f.escalate ? "Counsel should review " : "Negotiate ") +
+            f.title.toLowerCase() +
+            ". " +
+            (f.impact || f.policy?.impact || f.why);
+  f.coverage = f.conflict
+    ? "Policy interpretation conflict"
+    : !f.found
+      ? "Clause missing"
+      : f.status;
   return f;
 }
 async function review(text, model) {
@@ -87,7 +174,15 @@ async function review(text, model) {
       policy,
       original,
       ref: all.map((c) => c.ref).join(", ") || "—",
-      ...assess(id, original, policy),
+      ...(model?.analyse
+        ? {
+            live: true,
+            status: original ? "Insufficient evidence" : "Missing",
+            why: original ? "Evidence pending" : "No matching section located.",
+            quote: "",
+            edit: "",
+          }
+        : assess(id, original, policy)),
     };
     if (
       all.length > 1 ||
@@ -142,7 +237,13 @@ async function review(text, model) {
   return {
     mode: model?.trace
       ? "GroqCloud · " +
-        [...new Set(model.trace.map((t) => t.model))].join(" + ")
+        [
+          ...new Set(
+            model.trace
+              .filter((t) => t.state === "Completed")
+              .map((t) => t.model),
+          ),
+        ].join(" + ")
       : model
         ? "OpenAI + policy checks"
         : "Deterministic demo",
@@ -155,6 +256,12 @@ async function review(text, model) {
   };
 }
 function hold(f, why) {
-  Object.assign(f, { status: "Ambiguous", quote: "", edit: "", why });
+  Object.assign(f, {
+    blocked: true,
+    status: "Ambiguous",
+    quote: "",
+    edit: "",
+    why,
+  });
 }
 module.exports = { review, validate, ask };

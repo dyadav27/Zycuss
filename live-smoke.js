@@ -11,7 +11,7 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(() => document.querySelector("#name").value);
     const [res] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith("/review"), {
-        timeout: 330000,
+        timeout: 450000,
       }),
       page.click("[data-action=analyse]"),
     ]);
@@ -24,10 +24,13 @@ const assert = require("node:assert/strict");
       result.findings.map((f) => [
         f.id,
         f.status,
-        f.status === "Ambiguous" ? f.why : "",
+        f.draftIssue || (f.edit ? "validated" : "withheld"),
       ]),
     );
-    assert.equal(result.stages.length, 3);
+    assert.deepEqual(
+      [...new Set(result.stages.map((s) => s.stage))],
+      ["extraction", "analysis", "redlines"],
+    );
     assert.equal(result.findings.filter((f) => f.edit).length, 5);
     assert.equal(
       result.findings.find((f) => f.id === "cap").status,

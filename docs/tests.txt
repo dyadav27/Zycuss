@@ -1,22 +1,52 @@
-✔ 7 rules and 8 sections (2.7777ms)
-✔ termination (0.6012ms)
-✔ renewal (0.255ms)
-✔ payment (0.2021ms)
-✔ data (0.2013ms)
-✔ indemnity (0.2158ms)
-✔ cap (0.2321ms)
-✔ law (0.1918ms)
-✔ damages (0.2537ms)
-✔ isolate agreement despite introductory title mention (0.4545ms)
-✔ invalid uploads (44.509ms)
-✔ missing and compliant (0.5574ms)
-✔ model errors and incomplete responses (0.4455ms)
-✔ second model stage vetoes ungrounded language (0.7628ms)
-ℹ tests 14
+✔ public access fails closed (1.0787ms)
+✔ reject malformed and oversized uploads (0.2282ms)
+✔ six reviews per minute per peer (0.2213ms)
+✔ HTTP invalid upload and missing key (470.5133ms)
+✔ confidence, coverage and escalation (3.5432ms)
+✔ Groq calls receive no prewritten verdict or edit and can recommend Net 45 (1.8211ms)
+✔ 7 rules and 8 sections (5.4363ms)
+✔ termination (0.8035ms)
+✔ renewal (0.3147ms)
+✔ payment (0.2338ms)
+✔ data (0.2947ms)
+✔ indemnity (0.2513ms)
+✔ cap (0.2867ms)
+✔ law (0.2492ms)
+✔ damages (0.3972ms)
+✔ isolate agreement despite introductory title mention (0.8116ms)
+✔ invalid uploads (0.9368ms)
+✔ missing and compliant (0.4379ms)
+✔ model errors and incomplete responses (0.3154ms)
+✔ second model stage vetoes ungrounded language (0.547ms)
+ℹ tests 20
 ℹ suites 0
-ℹ pass 14
+ℹ pass 20
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 553.9227
+ℹ duration_ms 683.373
+test_bad_draft (test_provider.Provider.test_bad_draft) ... ok
+test_invalid (test_provider.Provider.test_invalid) ... ok
+test_json_mode (test_provider.Provider.test_json_mode) ... ok
+test_key (test_provider.Provider.test_key) ... ok
+test_rate (test_provider.Provider.test_rate) ... ok
+test_secondary (test_provider.Provider.test_secondary) ... ok
+test_status (test_provider.Provider.test_status) ... ok
+test_timeout (test_provider.Provider.test_timeout) ... ok
+test_bad_passage (test_validation.Checks.test_bad_passage) ... ok
+test_compliance (test_validation.Checks.test_compliance) ... ok
+test_deviation (test_validation.Checks.test_deviation) ... ok
+test_different_valid_terms (test_validation.Checks.test_different_valid_terms) ... ok
+test_draft_scope (test_validation.Checks.test_draft_scope) ... ok
+test_ownership (test_validation.Checks.test_ownership) ... ok
+test_punctuation (test_validation.Checks.test_punctuation) ... ok
+test_reciprocal (test_validation.Checks.test_reciprocal) ... ok
+test_renewal (test_validation.Checks.test_renewal) ... ok
+test_uncertain (test_validation.Checks.test_uncertain) ... ok
+test_unsupported (test_validation.Checks.test_unsupported) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.011s
+
+OK

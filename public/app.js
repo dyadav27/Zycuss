@@ -37,10 +37,11 @@ function intake() {
 ${button("Load Northwind sample", "sample", "sample")}
 <div class="fields"><label>Contract name<input id="name"></label><label>Vendor name<input id="vendor"></label></div>
 <label>Company playbook<select><option>Zycus standard · 7 rules</option></select></label>
+${config.access ? '<label>Demo access code<input id="access" type="password" autocomplete="off"></label>' : ""}
 <p id="error" role="alert"></p>
 ${button("Analyse contract →", "analyse", "primary")} ${r ? button("Resume review", "1") : ""}
 <label>Analysis mode<select id="provider"><option value="groq" ${ai ? "" : "disabled"}>GroqCloud · ${esc(config.model)} ${ai ? "" : "(key missing)"}</option>${config.openai ? '<option value="openai">OpenAI · legacy</option>' : ""}<option value="demo">Deterministic demo · no model calls</option></select></label>
-<p>Live analysis sends extracted text to the selected provider. Use sample data only. The latest review is saved in this browser.</p></article></section>`;
+<p>GroqCloud receives extracted contract text during live Groq analysis. Demo mode makes no AI calls. Use sample data only. The latest review is saved in this browser.</p></article></section>`;
   const update = () =>
     ($("#mode").textContent = $("#provider").selectedOptions[0].textContent);
   $("#provider").onchange = update;
@@ -81,11 +82,22 @@ async function analyse() {
     headers: {
       "X-Document": encodeURIComponent(file.name),
       "X-Mode": $("#provider").value,
+      ...(config.access
+        ? { Authorization: "Bearer " + $("#access").value }
+        : {}),
     },
     body: file,
   });
   const data = await res.json();
-  if (!res.ok) throw Error(data.error);
+  if (!res.ok)
+    throw Error(
+      [
+        data.error,
+        ...(data.stages || []).map(
+          (s) => s.stage + " · " + s.state + " · " + s.model,
+        ),
+      ].join("  "),
+    );
   save({ ...data, name, vendor, decisions: {}, history: [] });
   index = 0;
   page = 1;
@@ -104,14 +116,14 @@ function render() {
     )
     .join("");
   main.innerHTML = `<div class="flex"><div><label>CONTRACT REVIEW</label><h1>${esc(r.name)}</h1>${esc(r.vendor)} &nbsp; · &nbsp; Zycus standard &nbsp; · &nbsp; ${r.mode}</div><div>${button("New review", "0")} ${button("↓ Draft", "draft")} ${button("↓ Export report", "export", "primary")}</div></div>
-${r.stages ? '<details><summary>AI request details</summary>'+r.stages.map(s=>'<p>'+esc(s.stage+' · '+s.model+' · '+s.format+(s.fallback?' · secondary model after '+s.fallback:''))+'</p>').join('')+'</details>':''}
+${r.stages ? "<details><summary>GroqCloud · processing details</summary>" + r.stages.map((s) => "<p>" + esc(s.stage + (s.retry ? " retry" : "") + " · " + (s.state || "Completed") + " · " + s.model + " · " + (s.format || s.error) + (s.total ? " · " + s.passed + "/" + s.total + " verified" : "") + (s.fallback ? " · secondary model after " + s.fallback : "")) + "</p>").join("") + "</details>" : ""}
 <nav>${tabs.map((t, i) => button(t, i + 1, i + 1 === page ? "active" : "")).join("")}${button("Clear data", "clear")}</nav>
 ${
   page === 1
     ? `<div class="metrics">${Object.entries({
         Clauses: r.clauses.length,
-        "Rules located":
-          rules.filter((f) => f.original).length + "/" + rules.length,
+        "Rules evaluated":
+          rules.filter((f) => f.evaluated).length + "/" + rules.length,
         Deviations: n((f) => f.status === "Deviation"),
         "Critical or important": n((f) =>
           ["Critical", "Important"].includes(f.priority),
@@ -159,17 +171,19 @@ function workspace(a) {
     edit = d?.edit ?? f.edit;
   return `<div class="layout"><aside>${a.map((v, i) => button(v.ref + "   " + v.title + " · " + status(v), "f" + i, i === index ? "selected" : "")).join("")}</aside>
 <article><div class="flex"><h2>${esc(f.ref)} &nbsp; ${f.title}</h2>${tag(f.status)}</div>
-<label>SOURCE EVIDENCE</label><blockquote>${f.quote ? esc(f.original).replace(esc(f.quote), () => "<mark>" + esc(f.quote) + "</mark>") : esc(f.original) || "No match"}</blockquote>
+<label>SOURCE EVIDENCE</label><blockquote>${f.evidence || f.quote ? esc(f.original).replace(esc(f.evidence || f.quote), () => "<mark>" + esc(f.evidence || f.quote) + "</mark>") : esc(f.original) || "No match"}</blockquote>
 <label>${f.policy?.source || "Outside playbook"}</label><p>${esc(f.policy?.rule || "No matching rule")}</p>
-<b>${esc(f.why)}</b><p>${esc(f.policy?.impact || "An exclusion may limit recovery.")}</p>
-<div class="info">Risk ${tag(f.risk)} Priority ${tag(f.priority)} Confidence ${tag(f.confidence)}<p>${f.rationale} ${f.basis}</p></div>
+<b>${esc(f.why)}</b><p>${esc(f.impact || f.policy?.impact || "An exclusion may limit recovery.")}</p>
+<div class="info"><span class="risk">Risk ${tag(f.risk)}</span> Priority ${tag(f.priority)} Confidence ${tag(f.confidence)}<p><b>Confidence</b> · ${esc(f.basis)}</p><p><b>Negotiation</b> · ${esc(f.rationale)} ${esc(f.negotiate)}</p></div>
+${f.escalate ? '<p class="reviewNote"><b>Human review required</b> · ' + esc(f.draftIssue || f.context || f.why) + "</p>" : esc(f.context)}
+${f.resolution && edit ? "<p>" + esc(f.resolution) + "</p>" : ""}
 ${edit ? `<h3>Proposed change</h3><div id="diff">${diff(f.quote, edit)}</div><label>Replacement text<textarea id="draft" rows="4">${esc(edit)}</textarea></label>` : ""}
 <label>Reviewer comment · ${status(f)}<textarea id="comment" rows="2">${esc(d?.comment)}</textarea></label>
 ${edit ? button("Accept edit", "Accepted", "primary") + button("Reject", "Rejected") : ""}${button("Escalate to legal", "Escalated")}${button("Save notes & draft", "save")}
 </article></div>`;
 }
 function coverage(rules) {
-  return `<article><h2>Playbook coverage</h2>${rules.map((f) => button(f.status + "   /   " + f.policy.rule, "f" + r.findings.indexOf(f), "rule")).join("")}
+  return `<article><h2>Playbook coverage</h2>${rules.map((f) => button([f.title, f.policy.source, f.found ? f.ref : "Not located", f.evaluated ? "Evaluated" : "Unresolved", f.coverage || f.status, f.escalate ? "Human review required" : "", status(f)].filter(Boolean).join(" · ") + "\n" + f.policy.rule, "f" + r.findings.indexOf(f), "rule")).join("")}
 <h3>Outside the playbook</h3>${r.findings
     .filter((f) => !f.policy)
     .map((f) => esc(f.title + " · " + f.why))
@@ -180,6 +194,25 @@ function coverage(rules) {
 main.onclick = async (e) => {
   const k = e.target.closest("button")?.dataset.action;
   if (!k) return;
+  if (
+    page === 2 &&
+    $("#comment") &&
+    (/^[0-9f]/.test(k) || ["draft", "export"].includes(k))
+  ) {
+    const f = r.findings[index],
+      prev = r.decisions[f.id];
+    if (
+      ($("#draft")?.value ?? "") !== (prev?.edit ?? f.edit) ||
+      $("#comment").value !== (prev?.comment ?? "")
+    ) {
+      if (
+        !confirm(
+          "Continue without saving your changes? Choose Cancel to save first.",
+        )
+      )
+        return;
+    }
+  }
   try {
     if (k === "sample") {
       const res = await fetch("/sample.txt");

@@ -13,11 +13,11 @@ The workbench links each proposed edit to a contract passage and a playbook rule
 
 # How a clause becomes a suggestion
 
-Document → numbered clauses → evidence lookup → playbook retrieval
+The parser splits the agreement into sections. GroqCloud selects evidence and the application retrieves the relevant rules.
 
-Rule comparison → candidate edit → validation → reviewer decision
+GPT-OSS-120B assesses each clause and drafts changes. GPT-OSS-20B can take over after a rate limit.
 
-With credentials, OpenAI extracts evidence and checks the proposed edits in separate calls. Code verifies the quote and blocks unsupported substitutions. This demo uses deterministic checks.
+Python verifies evidence and wording. The workbench explains confidence and routes open questions to reviewers.
 
 ---
 
@@ -25,7 +25,7 @@ With credentials, OpenAI extracts evidence and checks the proposed edits in sepa
 
 ![bg right:62% contain](overview.png)
 
-The eight sections contain five deviations, two unresolved rules and one damages exclusion outside the playbook.
+The sample has five deviations and two unresolved rules. The damages exclusion falls outside the playbook. The screenshot shows deterministic demo mode.
 
 ---
 
@@ -39,13 +39,13 @@ Only accepted edits enter the working draft.
 
 ---
 
-# An import bug let hints into the contract
+# Why the first live drafts failed
 
-The first DOCX extraction included introductory guidance even though the section count was correct.
+A validator rejected valid changes when the model used a different hyphen. Another proposal added “no extra conditions” to the renewal right.
 
-Comparing the extracted opening with the clean sample exposed a title match inside a sentence.
+We normalised punctuation and kept the scope check. The extra condition still fails.
 
-The parser now requires the title on its own line. A regression test checks the entire agreement.
+In the live browser test, four drafts passed immediately. One targeted retry produced the fifth.
 
 ---
 
