@@ -71,7 +71,8 @@ class Checks(unittest.TestCase):
         self.assertEqual(verify('redlines', 'cap', dict(item, evidence=source), draft)['edit'], edit)
         compliant = source.replace('twenty-four (24)', 'three (3)')
         compliant_item = dict(original=compliant, policy=RULES['cap'], ref='§3')
-        compliant_row = dict(base, quote=compliant, status='Compliant', propose='no')
+        compliant_row = dict(base, quote=compliant, status='Compliant', propose='no',
+                             basis='Within ceiling', negotiate='No change required')
         self.assertEqual(verify('analysis', 'cap', compliant_item, compliant_row)['status'], 'Compliant')
         self.assertIn('issue', verify('redlines', 'cap', dict(item, evidence=source),
                                      dict(draft, edit=source.replace('24', '18'))))
