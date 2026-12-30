@@ -61,15 +61,16 @@ def complex_edit(topic,q,edit):
 
 def cap_period(text):
     pattern = re.compile(
-        r"\\b(?:fees|payments)[^.]{0,100}?\\b(?:(?:[a-z-]+\\s*)?\\(\\s*(\\d+)\\s*\\)|(\\d+))\\s+months?\\b",
+        r"\b(?:fees|payments)[^.]{0,100}?\b((?:[a-z-]+\s*)?\(\s*\d+\s*\)|\d+)\s+months?\b",
         re.I,
     )
     hits = list(pattern.finditer(text))
     if len(hits) != 1:
         return None
     match = hits[0]
-    group = 1 if match.group(1) else 2
-    return int(match.group(group)), match.start(group), match.end(group)
+    amount = match.group(1)
+    number = re.search(r"\d+", amount)
+    return int(number.group()), match.start(1), match.end(1)
 
 
 def verify(stage,topic,item,row):
