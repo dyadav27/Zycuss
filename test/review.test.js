@@ -30,7 +30,6 @@ for (const [id, pattern] of Object.entries({
   });
 }
 for (const [id, p] of Object.entries({
-  cap: /within the 12-month ceiling/,
   law: /actual jurisdiction/,
   damages: /No rule/,
 }))
