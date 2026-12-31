@@ -1,5 +1,21 @@
 # Contract Intelligence & Redlining Workbench
 
+## Live demonstrations
+
+### 1. Original submission
+
+[Launch the original application](https://zycuss.onrender.com/)
+
+Review contracts against a procurement playbook, verify findings against the source text and decide which proposed edits to accept.
+
+### 2. Post-submission extension — Hybrid RAG
+
+[Launch the RAG application](https://zycus-rag.onrender.com/) · [View the RAG source code](https://github.com/dyadav27/Zycus-rag)
+
+This extension combines semantic search in ChromaDB with BM25 keyword ranking. It adds precise evidence highlighting and Word redlines with tracked changes.
+
+---
+
 An AI-assisted contract review prototype for procurement teams. It compares vendor agreement clauses with a procurement playbook, surfaces evidence-backed risks and helps reviewers prepare negotiation drafts while keeping legal decisions with people.
 
 > **Track B prototype. Use synthetic or explicitly authorised documents only.** This application is not legal advice and does not approve contracts.
